@@ -1,13 +1,15 @@
 # QHAT
 
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+
 QHAT is a pure Gleam library that turns caller-supplied confidence scores into conformal prediction sets and accept or abstain decisions, with finite-sample marginal coverage under exchangeability assumptions and with explicit refusal when calibration data is too thin, too collapsed, or too shifted to support a decision.
 
 ## Features
 
 - LAC and deterministic APS conformity scores, with all tied labels included in APS.
 - A regularised weighted quantile that supports density-ratio weights under domain shift, and falls back to exact split conformal order statistics for uniform weights.
-- Weight validation (length, negative, and NaN-equivalent weights) plus collapse statistics: effective sample size (`n_eff`), maximum weight (`lambda`), and finite mass.
-- Refusal as a feature: `TooFewPoints`, `LowNEff`, `InsufficientMass`, `BadWeights`, and `LabelCountMismatch` are returned values, not exceptions, and no clamped or degenerate threshold is served.
+- Weight validation (`LengthMismatch`, `NanWeight`, `InfiniteWeight`, and `NegativeWeight`) plus collapse statistics: effective sample size (`n_eff`), maximum weight (`lambda`), and finite mass.
+- Refusal as a feature: `BadConfig`, `BadWeights`, `BadScores`, `TooFewPoints`, `InsufficientMass`, `LowNEff`, `BadCalibration`, `BadProbs`, and `LabelCountMismatch` are returned values, not exceptions, and no clamped or degenerate threshold is served.
 - A gate that accepts only singleton prediction sets (`Accept(label)`) and abstains on every other set, including the empty set.
 - Pure core: no IO, no model calls, and no network access in `src/`. The caller supplies scores and weights.
 
@@ -70,9 +72,9 @@ Evaluation on cached MMLU logits (Llama-2-7B, `base` prompt, `icl1`, 6 options, 
 
 | Calibrate on | Test on | Plain coverage | Estimated coverage | Plain set size | Estimated set size |
 | --- | --- | --- | --- | --- | --- |
-| STEM | humanities | 0.8783 | **0.8851** | 3.0720 | 3.1348 |
-| STEM | social sciences | 0.8626 | **0.8886** | 2.5919 | 2.7533 |
-| humanities | social sciences | 0.8766 | **0.9046** | 2.6748 | 2.8654 |
+| STEM | humanities | 0.8783 | **0.8851** | **3.0720** | 3.1348 |
+| STEM | social sciences | 0.8626 | **0.8886** | **2.5919** | 2.7533 |
+| humanities | social sciences | 0.8766 | **0.9046** | **2.6748** | 2.8654 |
 
 These are the three eligible pairs where plain coverage fell below 0.88. Estimated weighting repaired all three into the [0.88, 0.92] band with set-size ratio at most 1.0712. This result is specific to the TF-IDF logistic-regression estimator; the embedding estimator used in the papers remains untested in this evaluation.
 
@@ -88,12 +90,14 @@ The evaluation harness lives in `eval/` and has its own tests:
 ```sh
 cd eval
 gleam test
+gleam run -m bench
 ```
 
 See [eval/README.md](eval/README.md) for the cached-logit protocol and how to fetch the eval data. Eval scaffolding is not part of the shipped library.
 
 ## Documentation
 
+- [src/README.md](src/README.md): facade module `qhat` in `src/qhat.gleam`, its re-exported modules, and its valid-input domain.
 - [src/qhat/README.md](src/qhat/README.md): module API, score and quantile semantics, refusal predicates, and coverage caveats.
 - [eval/README.md](eval/README.md): Phase 0 and Phase 0.5 evaluation protocol, provenance, and results.
 

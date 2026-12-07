@@ -1,7 +1,8 @@
-# Phase 0 shift spike (throwaway eval scaffolding)
+# Phase 0 and Phase 0.5 shift spike (throwaway eval scaffolding)
 
-This directory is measurement scaffolding for the Phase 0 kill gate. It is not
-the qhat library. Product code under `src/` is untouched by this spike.
+This directory is measurement scaffolding for the Phase 0 kill gate and the
+Phase 0.5 estimated-weights follow-up. It is not the qhat library. Product
+code under `src/` is untouched by this spike.
 
 ## Data provenance
 
@@ -31,7 +32,10 @@ curl -L --fail -o eval/data/mmlu_10k.json https://raw.githubusercontent.com/smar
 cd eval
 gleam run
 gleam test
+gleam run -m bench
 ```
+
+`gleam run -m bench` benchmarks fit and decide timings on generated items and prints per-iteration timings and accept, abstain, and refused counts.
 
 `gleam run` reads `data/mmlu_10k.json` and
 `data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl`, writes `data/converted.jsonl`
@@ -81,8 +85,9 @@ kill/pass flags. Paths are relative to the `eval/` directory.
   calibration-score deciles. This is an oracle upper-bound diagnostic over
   the score distribution. It is not a subject-weight result.
 - Estimated weights (MiniLM embeddings plus XGBoost domain classifier) are
-  out of scope for this Gleam-only spike and were not implemented. That gap
-  is load bearing for reading the verdict below.
+  out of scope for Phase 0 and were not implemented there. Phase 0.5 below
+  uses a TF-IDF plus logistic-regression estimator instead; the MiniLM plus
+  XGBoost estimator remains untested.
 
 Sanity checks from the run: 10000 joined rows, 6 logits per row, softmax sums
 deviate from 1 by at most 4.44e-16. Plain CP numbers for three pairs were

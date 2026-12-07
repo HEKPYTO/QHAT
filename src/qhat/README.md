@@ -97,28 +97,32 @@ scales S and lambda together and leaves the quantile unchanged.
 
 Validation of the caller supplied weights, in order: length must
 equal the number of scores (`LengthMismatch(expected, actual)`),
-then each weight in order must not be NaN (`NanWeight`, detected by
-float trichotomy: a NaN is neither below, above, nor equal to zero)
-and must not be negative (`NegativeWeight`). Zero weights are
-allowed. NaN detection matters on runtimes that can represent NaN;
-Erlang floats cannot hold NaN or infinity values at all.
+then each weight, in list order, must not be NaN (`NanWeight`,
+detected by float trichotomy: a NaN is neither below, above, nor
+equal to zero), must not be infinite (`InfiniteWeight`), and must
+not be negative (`NegativeWeight`). Zero weights are allowed. NaN
+and infinite detection matters on runtimes that can represent NaN
+or infinity; Erlang floats cannot hold NaN or infinity values at all.
 
 ## Fit refusals
 
 `fit_with_config` checks, in this order, and refuses with the first
 reason that applies:
 
-1. `BadWeights(error)` - weight validation failed as above.
-2. `TooFewPoints` - n is below `n_min` (default 200, configurable).
-3. `InsufficientMass` - mass S / (S + lambda) is strictly below
+1. `BadConfig` - config is invalid: `alpha` is not finite or not in
+   (0, 1), `n_eff_min` is not finite or is below 0, `n_min` is
+   below 0, or `n_labels` is below 0.
+2. `BadWeights(error)` - weight validation failed as above.
+3. `BadScores` - a score is not finite or not in [0, 1].
+4. `TooFewPoints` - n is below `n_min` (default 200, configurable).
+5. `InsufficientMass` - mass S / (S + lambda) is strictly below
    1 - alpha. This is the eval harness Unbounded condition, applied
-   before the quantile is computed. At alpha = 0 it always fires:
-   mass is below 1 whenever any weight is positive, and 0 when none
-   is, so alpha = 0 always refuses and never clamps.
-4. `LowNEff` - n_eff is strictly below `n_eff_min`. The default is
+   before the quantile is computed. `alpha` = 0 never reaches this
+   step: it refuses as `BadConfig` at step 1.
+6. `LowNEff` - n_eff is strictly below `n_eff_min`. The default is
    ((1 - alpha) / alpha) squared for alpha above 0, and 1.0e308 for
-   alpha at or below 0 (unreachable in practice because step 3
-   fires first). The squared bound is the DS-CP Prop. 4.5 form used
+   alpha at or below 0 (unreachable in `fit_with_config` because
+   step 1 refuses non-positive alpha first). The squared bound is the DS-CP Prop. 4.5 form used
    here: the sum of squared weights is at least lambda squared, so
    n_eff at most (S / lambda) squared, hence n_eff at or above
    ((1 - alpha) / alpha) squared implies S / lambda at or above
@@ -126,21 +130,30 @@ reason that applies:
    lambda / (S + lambda) at or below alpha. Config may override
    `n_eff_min` directly.
 
-Because step 3 runs before step 4, `LowNEff` is reachable only when
+Because step 5 runs before step 6, `LowNEff` is reachable only when
 mass passes but n_eff does not: for example 9 weights of 1.0 plus
 191 weights of 0.01 at alpha 0.1 give mass about 0.916 (passes) and
 n_eff about 13.2 against a bound of 81 (refuses).
 
 After the checks, the regularised weighted quantile is computed.
-`Unbounded` there also maps to `InsufficientMass`; given step 3 it
+`Unbounded` there also maps to `InsufficientMass`; given step 5 it
 is a defensive fallback, not an expected path.
 
 ## Gate decisions
 
-`decide` and `decide_aps` first check, in order: candidate label
-count against `n_labels` when `n_labels` is above 0
-(`LabelCountMismatch(expected, actual)`), then stored mass against
-1 - alpha (`InsufficientMass`). The mass recheck makes a hand built
+`decide` and `decide_aps` first check, in order:
+
+1. `BadCalibration` - stored `alpha` is not finite or not in (0, 1),
+   stored `threshold` is not finite or not in [0, 1], stored `mass`
+   is not finite or not in [0, 1], or stored `n_labels` is below 0.
+   Only this subset of `Calibration` fields is checked.
+2. `BadProbs` - a candidate probability is not finite or not in
+   [0, 1].
+3. `LabelCountMismatch(expected, actual)` - candidate label count
+   against `n_labels` when `n_labels` is above 0.
+4. `InsufficientMass` - stored mass against 1 - alpha.
+
+The mass recheck makes a hand built
 or stale `Calibration` record refuse instead of serving.
 
 Prediction sets, labels in ascending index order:

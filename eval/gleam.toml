@@ -1,5 +1,5 @@
 name = "qhat_eval"
-version = "0.1.0"
+version = "1.0.0"
 description = "Throwaway Phase 0 shift spike scaffolding for qhat. Not the library."
 licences = ["MIT"]
 

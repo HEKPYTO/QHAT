@@ -1,6 +1,6 @@
 # QHAT
 
-![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg) ![CI](https://img.shields.io/github/actions/workflow/status/HEKPYTO/QHAT/test.yml)
 
 QHAT is a pure Gleam library that turns caller-supplied confidence scores into conformal prediction sets and accept or abstain decisions, with finite-sample marginal coverage under exchangeability assumptions and with explicit refusal when calibration data is too thin, too collapsed, or too shifted to support a decision.
 

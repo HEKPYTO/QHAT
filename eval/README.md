@@ -83,8 +83,10 @@ Environment selection (run from `eval/`):
 
 ## Protocol
 
-- Model logits: Llama-2-7B, prompt `base`, `icl1` (file name
-  `Llama-2-7b-hf_mmlu_10k_base_icl1.pkl`).
+- Model logits: default is Llama-2-7B, prompt `base`, `icl1` (file name
+  `Llama-2-7b-hf_mmlu_10k_base_icl1.pkl`). The multi-model section
+  below changes only the pickle (selected with `QHAT_PKL`); the
+  protocol is otherwise unchanged.
 - Scores: LAC, `1 - p_true`, from softmax over the 6 logits. True label from
   the MMLU answer letter (A to D maps to 0 to 3).
 - Excluded item indices: 1, 3, 5, 7, 9 (0-based; these equal the item ids).

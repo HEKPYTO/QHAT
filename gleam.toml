@@ -3,6 +3,7 @@ gleam = ">= 1.18.1"
 version = "1.0.0"
 description = "Conformal calibration gate for LLM decisions: prediction sets, abstention, and refusal from caller-supplied scores and weights."
 licences = ["Apache-2.0"]
+links = [{ title = "Documentation", href = "https://hexdocs.pm/qhat" }]
 
 [dependencies]
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"

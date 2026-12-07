@@ -10,18 +10,25 @@ pub fn weighted_quantile(
   pairs: List(#(Float, Float)),
   alpha: Float,
 ) -> Quantile {
-  let total = list.fold(pairs, 0.0, fn(a, p) { a +. p.1 })
   let peak = list.fold(pairs, 0.0, fn(a, p) { float_max(a, p.1) })
-  case total <=. 0.0 {
+  case peak <=. 0.0 {
     True -> Unbounded
-    False ->
-      case total /. { total +. peak } <. 1.0 -. alpha {
+    False -> {
+      let scaled = list.map(pairs, fn(p) { #(p.0, p.1 /. peak) })
+      let total = list.fold(scaled, 0.0, fn(a, p) { a +. p.1 })
+      case total <=. 0.0 {
         True -> Unbounded
-        False -> {
-          let sorted = list.sort(pairs, fn(a, b) { float.compare(a.0, b.0) })
-          walk(sorted, total +. peak, 1.0 -. alpha, 0.0)
-        }
+        False ->
+          case total /. { total +. 1.0 } <. 1.0 -. alpha {
+            True -> Unbounded
+            False -> {
+              let sorted =
+                list.sort(scaled, fn(a, b) { float.compare(a.0, b.0) })
+              walk(sorted, total +. 1.0, 1.0 -. alpha, 0.0)
+            }
+          }
       }
+    }
   }
 }
 

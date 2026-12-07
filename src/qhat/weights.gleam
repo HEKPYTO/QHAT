@@ -88,19 +88,32 @@ pub fn lambda(vals: List(Float)) -> Float {
 }
 
 pub fn n_eff(vals: List(Float)) -> Float {
-  let total = list.fold(vals, 0.0, fn(a, w) { a +. w })
-  let sq_total = list.fold(vals, 0.0, fn(a, w) { a +. w *. w })
-  case total <=. 0.0 || sq_total <=. 0.0 {
+  let peak = lambda(vals)
+  case peak <=. 0.0 {
     True -> 0.0
-    False -> total *. total /. sq_total
+    False -> {
+      let scaled = list.map(vals, fn(w) { w /. peak })
+      let total = list.fold(scaled, 0.0, fn(a, w) { a +. w })
+      let sq_total = list.fold(scaled, 0.0, fn(a, w) { a +. w *. w })
+      case total <=. 0.0 || sq_total <=. 0.0 {
+        True -> 0.0
+        False -> total *. total /. sq_total
+      }
+    }
   }
 }
 
 pub fn mass(vals: List(Float)) -> Float {
-  let total = list.fold(vals, 0.0, fn(a, w) { a +. w })
-  case total <=. 0.0 {
+  let peak = lambda(vals)
+  case peak <=. 0.0 {
     True -> 0.0
-    False -> total /. { total +. lambda(vals) }
+    False -> {
+      let total = list.fold(vals, 0.0, fn(a, w) { a +. w /. peak })
+      case total <=. 0.0 {
+        True -> 0.0
+        False -> total /. { total +. 1.0 }
+      }
+    }
   }
 }
 

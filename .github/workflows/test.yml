@@ -18,6 +18,14 @@ jobs:
           gleam-version: "1.18.1"
           rebar3-version: "3"
           # elixir-version: "1"
+      - name: markdown gate
+        run: |
+          bad=$(git ls-files '*.md' | grep -v -E '(^|/)README\.md$|^LICENSE$' || true)
+          if [ -n "$bad" ]; then
+            echo "tracked markdown must be README.md or LICENSE:"
+            echo "$bad"
+            exit 1
+          fi
       - run: gleam deps download
       - run: gleam test
       - run: gleam format --check src test

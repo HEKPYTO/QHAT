@@ -1,4 +1,3 @@
-// THROWAWAY EVAL SCAFFOLDING for the Phase 0 spike. Not shipped product code.
 import gleam/int
 import gleam/list
 import gleam/string

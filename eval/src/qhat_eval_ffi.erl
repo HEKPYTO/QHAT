@@ -1,4 +1,3 @@
-%% THROWAWAY EVAL SCAFFOLDING for the Phase 0 spike. Not shipped product code.
 -module(qhat_eval_ffi).
 -export([read_file/1, write_file/2]).
 

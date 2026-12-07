@@ -45,6 +45,12 @@ pub fn huge_fit_200_test() {
   assert cal.mass == 200.0 /. 201.0
 }
 
+pub fn tiny_alpha_default_bound_test() {
+  assert calibration.default_n_eff_min(1.0e-300) == 1.0e308
+  assert calibration.fit(scores_200(), weights.uniform(200), 1.0e-300)
+    == Error(calibration.InsufficientMass)
+}
+
 pub fn normal_values_unchanged_test() {
   let n_eff = weights.n_eff([1.0, 2.0, 3.0])
   let diff = n_eff -. { 36.0 /. 14.0 }

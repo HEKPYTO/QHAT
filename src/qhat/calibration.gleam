@@ -45,10 +45,14 @@ pub fn default_config(alpha: Float) -> Config {
 pub fn default_n_eff_min(alpha: Float) -> Float {
   case alpha <=. 0.0 {
     True -> 1.0e308
-    False -> {
-      let ratio = { 1.0 -. alpha } /. alpha
-      ratio *. ratio
-    }
+    False ->
+      case alpha <. 1.0e-150 {
+        True -> 1.0e308
+        False -> {
+          let ratio = { 1.0 -. alpha } /. alpha
+          ratio *. ratio
+        }
+      }
   }
 }
 

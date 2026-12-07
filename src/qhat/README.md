@@ -66,6 +66,10 @@ Fit scores and the gate function must use the same score kind.
 Calibrating with LAC scores and calling `decide_aps`, or the reverse,
 compares a threshold against the wrong score scale.
 
+`decide` and `decide_aps` validate candidate probabilities elementwise
+and do not require them to sum to 1. Pass normalised probabilities when
+using APS. `lac` and `aps` are unchecked helpers.
+
 ## Regularised weighted quantile
 
 Given calibration pairs (score, weight), write S for the sum of the
@@ -95,6 +99,9 @@ scales S and lambda together and leaves the quantile unchanged.
   `n_eff` and `mass` unchanged.
 - `mass` = S / (S + lambda), 0.0 when S is 0.
 
+The stat helpers assume validated non-negative weights; `fit` validates
+before calling them.
+
 Validation of the caller supplied weights, in order: length must
 equal the number of scores (`LengthMismatch(expected, actual)`),
 then each weight, in list order, must not be NaN (`NanWeight`,
@@ -120,9 +127,10 @@ reason that applies:
    before the quantile is computed. `alpha` = 0 never reaches this
    step: it refuses as `BadConfig` at step 1.
 6. `LowNEff` - n_eff is strictly below `n_eff_min`. The default is
-   ((1 - alpha) / alpha) squared for alpha above 0, and 1.0e308 for
-   alpha at or below 0 (unreachable in `fit_with_config` because
-   step 1 refuses non-positive alpha first). The squared bound is the DS-CP Prop. 4.5 form used
+   ((1 - alpha) / alpha) squared for alpha above 0, capped at
+   1.0e308 when alpha is so small that the square is effectively
+   unbounded. Non-positive alpha never reaches this step because
+   step 1 refuses it first. The squared bound is the DS-CP Prop. 4.5 form used
    here: the sum of squared weights is at least lambda squared, so
    n_eff at most (S / lambda) squared, hence n_eff at or above
    ((1 - alpha) / alpha) squared implies S / lambda at or above
@@ -154,7 +162,8 @@ is a defensive fallback, not an expected path.
 4. `InsufficientMass` - stored mass against 1 - alpha.
 
 The mass recheck makes a hand built
-or stale `Calibration` record refuse instead of serving.
+or stale `Calibration` record with insufficient mass refuse instead of
+serving.
 
 Prediction sets, labels in ascending index order:
 
@@ -162,6 +171,9 @@ Prediction sets, labels in ascending index order:
   1 - threshold. This is the eval harness set construction.
 - APS (`decide_aps`): label included when its APS score (above) is
   at most threshold.
+
+`decide` is linear in candidate count; `decide_aps` recomputes every
+candidate APS score and is quadratic.
 
 A prediction set with exactly one label is `Accept(label)`. Every
 other set, including the empty set and the full set, is

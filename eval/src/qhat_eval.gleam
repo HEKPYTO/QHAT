@@ -49,10 +49,16 @@ pub fn main() -> Nil {
     Ok(json_bytes) -> {
       case ffi.read_file("data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl") {
         Ok(pkl_bytes) -> run(json_bytes, pkl_bytes)
-        Error(e) -> io.println("ERROR read pickle: " <> e)
+        Error(e) -> {
+          io.println("ERROR read pickle: " <> e)
+          ffi.halt(1)
+        }
       }
     }
-    Error(e) -> io.println("ERROR read mmlu json: " <> e)
+    Error(e) -> {
+      io.println("ERROR read mmlu json: " <> e)
+      ffi.halt(1)
+    }
   }
 }
 
@@ -63,13 +69,22 @@ fn run(json_bytes: BitArray, pkl_bytes: BitArray) -> Nil {
         Ok(raws) -> {
           case pickle_scan.parse_items(pkl_bytes) {
             Ok(pairs) -> proceed(raws, pairs)
-            Error(e) -> io.println("ERROR pickle parse: " <> e)
+            Error(e) -> {
+              io.println("ERROR pickle parse: " <> e)
+              ffi.halt(1)
+            }
           }
         }
-        Error(e) -> io.println("ERROR mmlu parse: " <> e)
+        Error(e) -> {
+          io.println("ERROR mmlu parse: " <> e)
+          ffi.halt(1)
+        }
       }
     }
-    Error(_) -> io.println("ERROR mmlu json is not utf8")
+    Error(_) -> {
+      io.println("ERROR mmlu json is not utf8")
+      ffi.halt(1)
+    }
   }
 }
 
@@ -97,13 +112,22 @@ fn proceed(raws: List(mmlu.Raw), pairs: List(#(Int, List(Float)))) -> Nil {
               let results = pairs_go(cats, cats, kept, est_map, [])
               print_summary(list.reverse(results))
             }
-            Error(e) -> io.println("ERROR jsonl: " <> e)
+            Error(e) -> {
+              io.println("ERROR jsonl: " <> e)
+              ffi.halt(1)
+            }
           }
         }
-        Error(e) -> io.println("ERROR validate: " <> e)
+        Error(e) -> {
+          io.println("ERROR validate: " <> e)
+          ffi.halt(1)
+        }
       }
     }
-    Error(e) -> io.println("ERROR join: " <> e)
+    Error(e) -> {
+      io.println("ERROR join: " <> e)
+      ffi.halt(1)
+    }
   }
 }
 
@@ -121,20 +145,30 @@ fn load_est_weights() -> dict.Dict(est_weights.Key, Float) {
             }
             Error(e) -> {
               io.println("ERROR estimated weights parse: " <> e)
+              ffi.halt(1)
               dict.new()
             }
           }
         }
         Error(_) -> {
           io.println("ERROR estimated weights not utf8")
+          ffi.halt(1)
           dict.new()
         }
       }
     }
-    Error(e) -> {
-      io.println("estimated weights not loaded: " <> e)
-      dict.new()
-    }
+    Error(e) ->
+      case e == "enoent" {
+        True -> {
+          io.println("estimated weights not loaded: " <> e)
+          dict.new()
+        }
+        False -> {
+          io.println("ERROR read estimated weights: " <> e)
+          ffi.halt(1)
+          dict.new()
+        }
+      }
   }
 }
 
@@ -452,9 +486,16 @@ fn evaluate_full(
       )
     False -> Nil
   }
-  let estimated =
-    cp.evaluate(cal_points, est_weight_list, test_probs, test_labels, 0.1, 6)
-  let est_stats = cp.weight_stats(est_weight_list)
+  let est_available = est_missing == 0
+  let estimated = case est_available {
+    True ->
+      cp.evaluate(cal_points, est_weight_list, test_probs, test_labels, 0.1, 6)
+    False -> #(0.0 -. 1.0, 0.0 -. 1.0)
+  }
+  let est_stats = case est_available {
+    True -> cp.weight_stats(est_weight_list)
+    False -> #(0.0 -. 1.0, 0.0 -. 1.0, 0.0 -. 1.0)
+  }
   io.println(
     "PAIR "
     <> cal_cat
@@ -481,15 +522,15 @@ fn evaluate_full(
     <> " scorebin_oracle_size="
     <> fmt(scorebin.1, 4)
     <> " est_cov="
-    <> fmt(estimated.0, 4)
+    <> fmt_optional(estimated.0, 4, est_available)
     <> " est_size="
-    <> fmt(estimated.1, 4)
+    <> fmt_optional(estimated.1, 4, est_available)
     <> " est_neff="
-    <> fmt(est_stats.0, 1)
+    <> fmt_optional(est_stats.0, 1, est_available)
     <> " est_lambda="
-    <> fmt(est_stats.1, 4)
+    <> fmt_optional(est_stats.1, 4, est_available)
     <> " est_mass="
-    <> fmt(est_stats.2, 4),
+    <> fmt_optional(est_stats.2, 4, est_available),
   )
   PairResult(
     cal: cal_cat,
@@ -548,14 +589,15 @@ fn print_summary(results: List(PairResult)) -> Nil {
     True -> io.println("VERDICT PASS strict_oracle_repaired_a_pair")
     False -> io.println("VERDICT KILL strict_oracle_no_pass_pair")
   }
+  let est_results = list.filter(kept, fn(r) { r.est_neff >=. 0.0 })
   let any_pass_est =
-    list.fold(kept, False, fn(a, r) {
+    list.fold(est_results, False, fn(a, r) {
       a || pass_pair(r.plain_cov, r.plain_size, r.est_cov, r.est_size)
     })
   io.println("phase05_pass_any_estimated=" <> bool_str(any_pass_est))
   let _ =
-    list.fold(kept, Nil, fn(_, r) {
-      case r.plain_cov <. 0.88 {
+    list.fold(est_results, Nil, fn(_, r) {
+      case r.plain_cov <. 0.88 && r.plain_size >. 0.0 {
         True ->
           io.println(
             "EST_ELIGIBLE "
@@ -611,6 +653,13 @@ fn bool_str(b: Bool) -> String {
   case b {
     True -> "true"
     False -> "false"
+  }
+}
+
+fn fmt_optional(x: Float, digits: Int, available: Bool) -> String {
+  case available {
+    True -> fmt(x, digits)
+    False -> "unavailable"
   }
 }
 

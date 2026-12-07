@@ -1,15 +1,7 @@
 name = "qhat"
 version = "1.0.0"
-
-# Fill out these fields if you intend to generate HTML documentation or publish
-# your project to the Hex package manager.
-description = "Conformal calibration gate for LLM decisions: prediction sets and abstention with coverage guarantees under domain shift."
+description = "Conformal calibration gate for LLM decisions: prediction sets, abstention, and refusal from caller-supplied scores and weights."
 licences = ["Apache-2.0"]
-# repository = { type = "github", user = "", repo = "" }
-# links = [{ title = "Website", href = "" }]
-#
-# For a full reference of all the available options, you can have a look at
-# https://gleam.run/writing-gleam/gleam-toml/.
 
 [dependencies]
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"

@@ -39,10 +39,27 @@ pub fn validate(
   weights: Weights,
   expected: Int,
 ) -> Result(List(Float), WeightError) {
-  let vals = values(weights)
-  case list.length(vals) == expected {
-    False ->
-      Error(LengthMismatch(expected: expected, actual: list.length(vals)))
+  case weights {
+    UniformWeights(count) ->
+      case count == expected {
+        True -> Ok(repeat_ones(count, []))
+        False ->
+          case count < 0 {
+            True -> validate_values([], expected)
+            False -> Error(LengthMismatch(expected: expected, actual: count))
+          }
+      }
+    ExplicitWeights(vals) -> validate_values(vals, expected)
+  }
+}
+
+fn validate_values(
+  vals: List(Float),
+  expected: Int,
+) -> Result(List(Float), WeightError) {
+  let actual = list.length(vals)
+  case actual == expected {
+    False -> Error(LengthMismatch(expected: expected, actual: actual))
     True ->
       case check_all(vals) {
         Error(e) -> Error(e)

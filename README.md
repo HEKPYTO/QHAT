@@ -1,15 +1,15 @@
 # QHAT
 
-![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg) ![CI](https://img.shields.io/github/actions/workflow/status/HEKPYTO/QHAT/test.yml)
+![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)
 
-QHAT is a pure Gleam library that turns caller-supplied confidence scores into conformal prediction sets and accept or abstain decisions, with finite-sample marginal coverage under exchangeability assumptions and with explicit refusal when calibration data is too thin, too collapsed, or too shifted to support a decision.
+QHAT is a pure Gleam library that turns caller-supplied confidence scores into conformal prediction sets and accept or abstain decisions, with finite-sample marginal coverage under exchangeability assumptions and with explicit refusal when calibration data is too thin, weights collapse, or the supplied weights leave too little finite mass to support a decision.
 
 ## Features
 
 - LAC and deterministic APS conformity scores, with all tied labels included in APS.
 - A regularised weighted quantile that supports density-ratio weights under domain shift, and falls back to exact split conformal order statistics for uniform weights.
 - Weight validation (`LengthMismatch`, `NanWeight`, `InfiniteWeight`, and `NegativeWeight`) plus collapse statistics: effective sample size (`n_eff`), maximum weight (`lambda`), and finite mass.
-- Refusal as a feature: `BadConfig`, `BadWeights`, `BadScores`, `TooFewPoints`, `InsufficientMass`, `LowNEff`, `BadCalibration`, `BadProbs`, and `LabelCountMismatch` are returned values, not exceptions, and no clamped or degenerate threshold is served.
+- Refusal as a feature: `BadConfig`, `BadWeights`, `BadScores`, `TooFewPoints`, `InsufficientMass`, `LowNEff`, `BadCalibration`, `BadProbs`, and `LabelCountMismatch` are returned values, not exceptions, and no clamped or degenerate threshold is returned from `fit`.
 - A gate that accepts only singleton prediction sets (`Accept(label)`) and abstains on every other set, including the empty set.
 - Pure core: no IO, no model calls, and no network access in `src/`. The caller supplies scores and weights.
 
@@ -22,7 +22,7 @@ QHAT was implemented clean-room from the published conformal prediction and weig
 
 ## Quick start from source
 
-There is no published remote yet, so build from a local checkout of this repository:
+QHAT is not published to Hex yet, so build from a local checkout of this repository:
 
 ```sh
 gleam build
@@ -33,7 +33,7 @@ To use QHAT in another Gleam project today, add it as a path dependency in that 
 
 ```toml
 [dependencies]
-qhat = { path = "../qhat" }
+qhat = { path = "../QHAT" }
 ```
 
 Then fetch dependencies and build as usual:
@@ -96,6 +96,8 @@ gleam run -m bench
 See [eval/README.md](eval/README.md) for the cached-logit protocol and how to fetch the eval data. Eval scaffolding is not part of the shipped library.
 
 ## Documentation
+
+Repository docs (the Hex package includes this README only):
 
 - [src/README.md](src/README.md): facade module `qhat` in `src/qhat.gleam`, its re-exported modules, and its valid-input domain.
 - [src/qhat/README.md](src/qhat/README.md): module API, score and quantile semantics, refusal predicates, and coverage caveats.

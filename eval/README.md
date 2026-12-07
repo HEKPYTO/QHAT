@@ -10,11 +10,12 @@ Fetched at eval time into `eval/data/` (gitignored, never committed):
 
 | File | Source URL | Licence | Size |
 | --- | --- | --- | --- |
-| `Llama-2-7b-hf_mmlu_10k_base_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/main/outputs_base/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl | MIT | 649982 bytes |
-| `mmlu_10k.json` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/main/data/mmlu_10k.json | MIT | 7549184 bytes |
+| `Llama-2-7b-hf_mmlu_10k_base_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl | MIT | 649982 bytes |
+| `mmlu_10k.json` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/data/mmlu_10k.json | MIT | 7549184 bytes |
 
-Repository: https://github.com/smartyfh/LLM-Uncertainty-Bench (GitHub API
-licence SPDX `MIT`, checked 2026-12-07). Fetch date: 2026-12-07.
+Repository: https://github.com/smartyfh/LLM-Uncertainty-Bench at commit
+`5d189dcc54dbde7f6a327e7139142aa41ff7c42c` (GitHub API licence SPDX `MIT`,
+checked 2026-12-07). Fetch date: 2026-12-07.
 Pickle verified after download: 10000 items, each with `id` and 6 float32
 logits. The MMLU JSON has 10000 items; ids run 0 to 9999 in file order.
 
@@ -22,8 +23,8 @@ logits. The MMLU JSON has 10000 items; ids run 0 to 9999 in file order.
 
 ```sh
 mkdir -p eval/data
-curl -L --fail -o eval/data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/main/outputs_base/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl
-curl -L --fail -o eval/data/mmlu_10k.json https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/main/data/mmlu_10k.json
+curl -L --fail -o eval/data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl
+curl -L --fail -o eval/data/mmlu_10k.json https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/data/mmlu_10k.json
 ```
 
 ## How to run
@@ -58,7 +59,7 @@ kill/pass flags. Paths are relative to the `eval/` directory.
 - `src/mmlu.gleam` reads the pretty-printed MMLU JSON line by line and picks
   out subject, supcategory, answer and id per record.
 - Erlang FFI inside `eval/` (`src/qhat_eval_ffi.erl`, wrapped by
-  `src/ffi.gleam`) is used only for file read/write.
+  `src/ffi.gleam`) is used only for file read/write and process exit.
 - `src/cp.gleam` implements softmax LAC scores, the regularised weighted
   quantile from architecture section 3.2, the oracle weight variants, and pair
   evaluation. `src/qhat_eval.gleam` is the entry point.
@@ -217,22 +218,26 @@ Deviation from the paper estimator: the paper uses all-MiniLM-L6-v2
 embeddings (384 dimensions) with an untuned XGBoost domain classifier. This
 spike uses TF-IDF surface text features with logistic regression and
 feature caps instead; no embeddings are computed. Escalation to MiniLM was
-not triggered: out-of-fold domain AUC per pair is 0.9411 to 0.9974,
-`n_eff` ranges from 260.9 to 992.6, and the largest top-5 weight share is
-8.9%, so weights do not collapse onto fewer than 5 points. Domains are
+not triggered: the estimator run reported out-of-fold domain AUC per pair
+from 0.9411 to 0.9974, and the cached weights reproduce `n_eff` from 260.9
+to 992.6 and a largest top-5 weight share of 8.9%, so weights do not
+collapse onto fewer than 5 points. Domains are
 highly separable by text, so calibration-item weights are mostly small
 (mean weight 0.16 to 0.58 per pair) with relative differences carrying the
 signal.
 
 Weights provenance: `eval/weights_tfidf.py` (throwaway Python scaffolding,
 no conformal math in it) run from the worktree root with
-`uv run --python 3.12 --no-project --with scikit-learn python eval/weights_tfidf.py`.
+`uv run --python 3.12 --no-project --with scikit-learn==1.9.1 python eval/weights_tfidf.py`.
+The cached weights were produced with scikit-learn 1.9.1.
 Output is `eval/data/estimated_weights.jsonl`: 29985 rows (one per pair per
 calibration item after the Phase 0 exclusions), gitignored and never
 committed. The Gleam harness loads it by item id
 (`eval/src/est_weights.gleam`); run `gleam run` from `eval/` after the
-Python step. If the file is absent the harness prints a notice and the
-estimated column is skipped (weights treated as zero).
+Python step. If the file is absent or a pair is incomplete, the harness
+prints a notice, marks the estimated column unavailable for the affected
+pairs, and reports `PHASE05_VERDICT UNVERIFIED estimated_weights_incomplete`
+instead of a pass or kill. A corrupt or unreadable weights file exits 1.
 
 Results (plain numbers recomputed by the harness and unchanged from
 Phase 0):

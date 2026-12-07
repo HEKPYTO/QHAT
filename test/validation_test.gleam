@@ -188,6 +188,11 @@ pub fn negative_n_eff_min_test() {
     == Error(calibration.BadConfig)
 }
 
+pub fn uniform_length_mismatch_test() {
+  assert weights.validate(weights.uniform(3), 2)
+    == Error(weights.LengthMismatch(2, 3))
+}
+
 pub fn alpha_one_config_test() {
   assert calibration.fit_with_config(
       loose_config(1.0),

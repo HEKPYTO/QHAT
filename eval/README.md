@@ -35,7 +35,11 @@ gleam test
 gleam run -m bench
 ```
 
-`gleam run -m bench` benchmarks fit and decide timings on generated items and prints per-iteration timings and accept, abstain, and refused counts.
+`gleam run -m bench` benchmarks fit and decide timings on generated items for all 12 ordered pairs in the Results table below, at the documented per-pair counts (labels = 6, alpha = 0.1). It prints one line per pair with generation, fit, and decide timings, threshold, and accept, abstain, and refused counts, then a summary line with the maximum fit and decide timings across pairs. Example summary from an actual run:
+
+```
+summary max_fit_ms=3 max_decide_ms=1
+```
 
 `gleam run` reads `data/mmlu_10k.json` and
 `data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl`, writes `data/converted.jsonl`

@@ -7,13 +7,22 @@ import qhat/gate
 
 const labels = 6
 
-const n_cal = 2500
-
-const n_test = 2500
-
 const alpha = 0.1
 
-const iterations = 5
+const pairs = [
+  #("STEM", "humanities", 2499, 2499),
+  #("STEM", "social sciences", 2499, 2497),
+  #("STEM", "other", 2499, 2500),
+  #("humanities", "STEM", 2499, 2499),
+  #("humanities", "social sciences", 2499, 2497),
+  #("humanities", "other", 2499, 2500),
+  #("social sciences", "STEM", 2497, 2499),
+  #("social sciences", "humanities", 2497, 2499),
+  #("social sciences", "other", 2497, 2500),
+  #("other", "STEM", 2500, 2499),
+  #("other", "humanities", 2500, 2499),
+  #("other", "social sciences", 2500, 2497),
+]
 
 type Item =
   #(List(Float), Int)
@@ -22,57 +31,73 @@ type Item =
 fn monotonic_time_ms() -> Int
 
 pub fn main() {
-  let start = monotonic_time_ms()
-  let #(cal_items, seed) = gen_items(n_cal, 987_654_321)
-  let #(test_items, _) = gen_items(n_test, seed)
-  let cal_scores = list.map(cal_items, fn(i) { qhat.lac(i.0, i.1) })
-  let generation_ms = monotonic_time_ms() - start
-  let test_probs = list.map(test_items, fn(i) { i.0 })
-  io.println(
-    "workload labels="
-    <> int.to_string(labels)
-    <> " n_cal="
-    <> int.to_string(list.length(cal_scores))
-    <> " n_test="
-    <> int.to_string(n_test)
-    <> " alpha="
-    <> float.to_string(alpha),
-  )
-  io.println("generation_ms=" <> int.to_string(generation_ms))
-  bench_loop(iterations, 1, cal_scores, test_probs)
+  run_pairs(pairs, 1, 0, 0)
 }
 
-fn bench_loop(
-  remaining: Int,
-  iteration: Int,
-  cal_scores: List(Float),
-  test_probs: List(List(Float)),
+fn run_pairs(
+  remaining: List(#(String, String, Int, Int)),
+  index: Int,
+  max_fit_ms: Int,
+  max_decide_ms: Int,
 ) -> Nil {
-  case remaining <= 0 {
-    True -> Nil
-    False -> {
-      run_iteration(iteration, cal_scores, test_probs)
-      bench_loop(remaining - 1, iteration + 1, cal_scores, test_probs)
+  case remaining {
+    [] ->
+      io.println(
+        "summary max_fit_ms="
+        <> int.to_string(max_fit_ms)
+        <> " max_decide_ms="
+        <> int.to_string(max_decide_ms),
+      )
+    [pair, ..rest] -> {
+      let #(fit_ms, decide_ms) = run_pair(pair, index)
+      run_pairs(
+        rest,
+        index + 1,
+        larger(max_fit_ms, fit_ms),
+        larger(max_decide_ms, decide_ms),
+      )
     }
   }
 }
 
-fn run_iteration(
-  iteration: Int,
-  cal_scores: List(Float),
-  test_probs: List(List(Float)),
-) -> Nil {
+fn larger(a: Int, b: Int) -> Int {
+  case a > b {
+    True -> a
+    False -> b
+  }
+}
+
+fn run_pair(pair: #(String, String, Int, Int), index: Int) -> #(Int, Int) {
+  let #(cal_name, test_name, pair_n_cal, pair_n_test) = pair
+  let generation_start = monotonic_time_ms()
+  let seed = 987_654_321 + index * 1_000_003
+  let #(cal_items, seed1) = gen_items(pair_n_cal, seed)
+  let #(test_items, _) = gen_items(pair_n_test, seed1)
+  let cal_scores = list.map(cal_items, fn(i) { qhat.lac(i.0, i.1) })
+  let test_probs = list.map(test_items, fn(i) { i.0 })
+  let generation_ms = monotonic_time_ms() - generation_start
   let fit_start = monotonic_time_ms()
-  case qhat.fit(cal_scores, qhat.uniform(n_cal), alpha) {
+  case qhat.fit(cal_scores, qhat.uniform(pair_n_cal), alpha) {
     Error(_) -> {
       let fit_ms = monotonic_time_ms() - fit_start
       io.println(
-        "iteration="
-        <> int.to_string(iteration)
+        "pair="
+        <> int.to_string(index)
+        <> " cal="
+        <> cal_name
+        <> " test="
+        <> test_name
+        <> " n_cal="
+        <> int.to_string(pair_n_cal)
+        <> " n_test="
+        <> int.to_string(pair_n_test)
+        <> " generation_ms="
+        <> int.to_string(generation_ms)
         <> " fit_ms="
         <> int.to_string(fit_ms)
         <> " fit_refused=true decide_ms=0 threshold=none accept=0 abstain=0 refused=0",
       )
+      #(fit_ms, 0)
     }
     Ok(cal) -> {
       let fit_ms = monotonic_time_ms() - fit_start
@@ -87,8 +112,18 @@ fn run_iteration(
         })
       let decide_ms = monotonic_time_ms() - decide_start
       io.println(
-        "iteration="
-        <> int.to_string(iteration)
+        "pair="
+        <> int.to_string(index)
+        <> " cal="
+        <> cal_name
+        <> " test="
+        <> test_name
+        <> " n_cal="
+        <> int.to_string(pair_n_cal)
+        <> " n_test="
+        <> int.to_string(pair_n_test)
+        <> " generation_ms="
+        <> int.to_string(generation_ms)
         <> " fit_ms="
         <> int.to_string(fit_ms)
         <> " decide_ms="
@@ -102,6 +137,7 @@ fn run_iteration(
         <> " refused="
         <> int.to_string(refused),
       )
+      #(fit_ms, decide_ms)
     }
   }
 }

@@ -1,7 +1,7 @@
 name = "qhat_eval"
 version = "1.0.0"
 description = "Throwaway Phase 0 shift spike scaffolding for qhat. Not the library."
-licences = ["AGPL-3.0-only"]
+licences = ["Apache-2.0"]
 
 [dependencies]
 gleam_stdlib = ">= 1.0.0 and < 2.0.0"

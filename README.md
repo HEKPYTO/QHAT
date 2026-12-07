@@ -1,6 +1,6 @@
 # QHAT
 
-![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg) ![CI](https://img.shields.io/github/actions/workflow/status/HEKPYTO/QHAT/test.yml)
+![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg) ![CI](https://img.shields.io/github/actions/workflow/status/HEKPYTO/QHAT/test.yml)
 
 QHAT is a pure Gleam library that turns caller-supplied confidence scores into conformal prediction sets and accept or abstain decisions, with finite-sample marginal coverage under exchangeability assumptions and with explicit refusal when calibration data is too thin, too collapsed, or too shifted to support a decision.
 
@@ -103,4 +103,4 @@ See [eval/README.md](eval/README.md) for the cached-logit protocol and how to fe
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).

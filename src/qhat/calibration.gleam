@@ -8,6 +8,10 @@ pub type Refusal {
   InsufficientMass
   BadWeights(weights.WeightError)
   LabelCountMismatch(expected: Int, actual: Int)
+  BadConfig
+  BadScores
+  BadProbs
+  BadCalibration
 }
 
 pub type Config {
@@ -60,9 +64,59 @@ pub fn fit_with_config(
   scores: List(Float),
   ws: weights.Weights,
 ) -> Result(Calibration, Refusal) {
-  case weights.validate(ws, list.length(scores)) {
-    Error(e) -> Error(BadWeights(e))
-    Ok(vals) -> fit_checked(config, scores, vals)
+  case valid_config(config) {
+    False -> Error(BadConfig)
+    True ->
+      case weights.validate(ws, list.length(scores)) {
+        Error(e) -> Error(BadWeights(e))
+        Ok(vals) ->
+          case valid_scores(scores) {
+            False -> Error(BadScores)
+            True -> fit_checked(config, scores, vals)
+          }
+      }
+  }
+}
+
+fn valid_config(config: Config) -> Bool {
+  is_finite(config.alpha)
+  && config.alpha >. 0.0
+  && config.alpha <. 1.0
+  && is_finite(config.n_eff_min)
+  && config.n_eff_min >=. 0.0
+  && config.n_min >= 0
+  && config.n_labels >= 0
+}
+
+fn valid_scores(scores: List(Float)) -> Bool {
+  case scores {
+    [] -> True
+    [s, ..rest] ->
+      case is_finite(s) && s >=. 0.0 && s <=. 1.0 {
+        True -> valid_scores(rest)
+        False -> False
+      }
+  }
+}
+
+fn is_finite(x: Float) -> Bool {
+  case is_nan(x) || is_infinite(x) {
+    True -> False
+    False -> True
+  }
+}
+
+fn is_infinite(x: Float) -> Bool {
+  case is_nan(x) || x == 0.0 {
+    True -> False
+    False -> is_nan(x /. x)
+  }
+}
+
+fn is_nan(x: Float) -> Bool {
+  case x <. 0.0 || x >. 0.0 || x == 0.0 {
+    True -> False
+    False -> True
   }
 }
 

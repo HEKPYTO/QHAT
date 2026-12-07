@@ -8,6 +8,7 @@ pub type Weights {
 pub type WeightError {
   NegativeWeight
   NanWeight
+  InfiniteWeight
   LengthMismatch(expected: Int, actual: Int)
 }
 
@@ -56,9 +57,13 @@ fn check_all(vals: List(Float)) -> Result(Nil, WeightError) {
       case is_nan(w) {
         True -> Error(NanWeight)
         False ->
-          case w <. 0.0 {
-            True -> Error(NegativeWeight)
-            False -> check_all(rest)
+          case is_infinite(w) {
+            True -> Error(InfiniteWeight)
+            False ->
+              case w <. 0.0 {
+                True -> Error(NegativeWeight)
+                False -> check_all(rest)
+              }
           }
       }
   }
@@ -68,6 +73,13 @@ fn is_nan(w: Float) -> Bool {
   case w <. 0.0 || w >. 0.0 || w == 0.0 {
     True -> False
     False -> True
+  }
+}
+
+fn is_infinite(w: Float) -> Bool {
+  case is_nan(w) || w == 0.0 {
+    True -> False
+    False -> is_nan(w /. w)
   }
 }
 

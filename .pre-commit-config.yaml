@@ -5,5 +5,5 @@ repos:
         name: gleam format
         entry: gleam format
         language: system
-        files: ^(src|test)/.*\.gleam$
+        files: ^(src|test|eval/src|eval/test)/.*\.gleam$
         pass_filenames: false

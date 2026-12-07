@@ -631,9 +631,14 @@ fn print_summary(results: List(PairResult)) -> Nil {
         False -> Nil
       }
     })
-  case any_pass_est {
-    True -> io.println("PHASE05_VERDICT PASS estimated_repaired_a_pair")
-    False -> io.println("PHASE05_VERDICT KILL estimated_no_pass_pair")
+  case list.length(est_results) == list.length(kept) {
+    False ->
+      io.println("PHASE05_VERDICT UNVERIFIED estimated_weights_incomplete")
+    True ->
+      case any_pass_est {
+        True -> io.println("PHASE05_VERDICT PASS estimated_repaired_a_pair")
+        False -> io.println("PHASE05_VERDICT KILL estimated_no_pass_pair")
+      }
   }
 }
 

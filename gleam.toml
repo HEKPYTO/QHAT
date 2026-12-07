@@ -1,4 +1,5 @@
 name = "qhat"
+gleam = ">= 1.18.1"
 version = "1.0.0"
 description = "Conformal calibration gate for LLM decisions: prediction sets, abstention, and refusal from caller-supplied scores and weights."
 licences = ["Apache-2.0"]
@@ -8,3 +9,4 @@ gleam_stdlib = ">= 1.0.0 and < 2.0.0"
 
 [dev_dependencies]
 gleeunit = ">= 1.0.0 and < 2.0.0"
+qcheck = ">= 1.0.5 and < 2.0.0"

@@ -28,6 +28,15 @@ qhat.decide(cal: Calibration, probs: List(Float)) -> Decision
 qhat.decide_aps(cal: Calibration, probs: List(Float)) -> Decision
 // Decision = Accept(label: Int) | Abstain(labels: List(Int))
 //          | Refused(reason: Refusal)
+qhat.scores(cal: Calibration) -> List(Float)
+qhat.weights(cal: Calibration) -> List(Float)
+qhat.n(cal: Calibration) -> Int
+qhat.n_eff(cal: Calibration) -> Float
+qhat.lambda(cal: Calibration) -> Float
+qhat.mass(cal: Calibration) -> Float
+qhat.alpha(cal: Calibration) -> Float
+qhat.threshold(cal: Calibration) -> Float
+qhat.n_labels(cal: Calibration) -> Int
 
 qhat.lac(probs: List(Float), label: Int) -> Float
 qhat.aps(probs: List(Float), label: Int) -> Float
@@ -44,9 +53,11 @@ weighted quantile, `Finite(Float)` or `Unbounded`),
 `qhat/gate` (decide, decide_aps). The `qhat` facade re-exports the
 types and functions above by alias and wrapper.
 
-A `Calibration` records every fit-time statistic: `scores`, `weights`
-(expanded), `n`, `n_eff`, `lambda`, `mass`, `alpha`, `threshold`
-(the finite quantile), and `n_labels` (from config, 0 when unset).
+A `Calibration` is opaque: only `fit` and `fit_with_config`
+construct it, and the gate trusts it. Read its recorded statistics
+with the accessors above: `scores`, `weights` (expanded), `n`,
+`n_eff`, `lambda`, `mass`, `alpha`, `threshold` (the finite
+quantile), and `n_labels` (from config, 0 when unset).
 
 ## Scores
 
@@ -68,7 +79,9 @@ compares a threshold against the wrong score scale.
 
 `decide` and `decide_aps` validate candidate probabilities elementwise
 and do not require them to sum to 1. Pass normalised probabilities when
-using APS. `lac` and `aps` are unchecked helpers.
+using APS. `lac` and `aps` are unchecked helpers. The gate trusts the
+sealed calibration and validates only candidate probabilities and the
+candidate label count.
 
 ## Regularised weighted quantile
 
@@ -151,29 +164,28 @@ is a defensive fallback, not an expected path.
 
 `decide` and `decide_aps` first check, in order:
 
-1. `BadCalibration` - stored `alpha` is not finite or not in (0, 1),
-   stored `threshold` is not finite or not in [0, 1], stored `mass`
-   is not finite or not in [0, 1], or stored `n_labels` is below 0.
-   Only this subset of `Calibration` fields is checked.
-2. `BadProbs` - a candidate probability is not finite or not in
+1. `BadProbs` - a candidate probability is not finite or not in
    [0, 1].
-3. `LabelCountMismatch(expected, actual)` - candidate label count
+2. `LabelCountMismatch(expected, actual)` - candidate label count
    against `n_labels` when `n_labels` is above 0.
-4. `InsufficientMass` - stored mass against 1 - alpha.
 
-The mass recheck makes a hand built
-or stale `Calibration` record with insufficient mass refuse instead of
-serving.
+A sealed `Calibration` is trusted: the gate does not revalidate its
+stored statistics and does not recheck its mass. Only `fit` and
+`fit_with_config` construct a `Calibration`.
 
 Prediction sets, labels in ascending index order:
 
 - LAC (`decide`): label included when its probability is at least
   1 - threshold. This is the eval harness set construction.
 - APS (`decide_aps`): label included when its APS score (above) is
-  at most threshold.
+  at most threshold. `decide_aps` sorts (probability, index) pairs
+  descending, groups exact ties so every tied label gets the same
+  cumulative APS score, assigns each label the cumulative sum of
+  all probabilities at or above its value, restores ascending index
+  order, and filters by threshold.
 
-`decide` is linear in candidate count; `decide_aps` recomputes every
-candidate APS score and is quadratic.
+`decide` is linear in candidate count; `decide_aps` is O(k log k)
+in candidate count, dominated by the sort.
 
 A prediction set with exactly one label is `Accept(label)`. Every
 other set, including the empty set and the full set, is
@@ -183,14 +195,14 @@ mean the label is known to be correct.
 ## Performance and limits
 
 - `fit` is O(n log n) time in calibration points `n`: the weighted quantile sorts the (score, weight) pairs. It is O(n) memory: the expanded weights and scores are stored in the `Calibration` record, plus the scaled and sorted pair lists used during the quantile walk.
-- `decide` (LAC) is O(k) in candidate labels `k`: one pass over the candidate probabilities. `decide_aps` is O(k^2): it recomputes the APS score of every candidate against the full probability list.
+- `decide` (LAC) is O(k) in candidate labels `k`: one pass over the candidate probabilities. `decide_aps` is O(k log k): it sorts candidate (probability, index) pairs descending, groups exact ties, and walks the cumulative sums once before restoring index order.
 - No code in `src/` does IO or network access. Every function is pure over caller-supplied lists and floats; the caller supplies scores, weights, and candidate probabilities.
-- The synthetic bench in `eval/` (`gleam run -m bench`) fixes 6 labels and reports millisecond-scale fit and decide times in its documented example summary. It exercises `decide`, not `decide_aps`. No large-label benchmark exists in this repository, so APS cost at large `k` follows from the quadratic algorithm above and is not measured.
+- The synthetic bench in `eval/` (`gleam run -m bench`) fixes 6 labels and reports millisecond-scale fit and decide times in its documented example summary. It exercises `decide`, not `decide_aps`. No large-label benchmark exists in this repository, so APS cost at large `k` follows from the O(k log k) algorithm above and is not measured.
 - Residual risks:
   - Coverage is marginal over calibration and test draws, not conditional on a subgroup, a subject, or a single candidate. See the coverage caveat below.
   - Caller-supplied weights are not estimated by the library. Weight quality is the caller responsibility; `fit` checks weight shape and collapse statistics only.
-  - The APS gate is quadratic in candidate count, so large label counts pay O(k^2) per decision.
-  - Public `Calibration` constructors can be forged by hand. The gate checks only the stored `alpha`, `threshold`, `mass`, and `n_labels` fields (plus the mass recheck in step 4 above); it does not verify that `scores`, `weights`, `n`, `n_eff`, or `lambda` are consistent with the stored threshold.
+  - `decide_aps` sorts per decision, so large label counts pay O(k log k) per decision, not quadratic recomputation.
+  - `Calibration` is opaque (sealed): callers cannot construct or update it by hand, and only `fit` produces it. The gate trusts the sealed record, so a calibration must come from `fit` on the intended scores, weights, and config.
   - The eval estimator is TF-IDF logistic regression. It is not the paper MiniLM plus XGBoost estimator, and results using the eval estimator do not establish results for that estimator. See [eval/README.md](../../eval/README.md).
 
 ## Coverage caveat

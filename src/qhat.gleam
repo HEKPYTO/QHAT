@@ -45,6 +45,42 @@ pub fn default_n_eff_min(alpha: Float) -> Float {
   calibration.default_n_eff_min(alpha)
 }
 
+pub fn scores(cal: calibration.Calibration) -> List(Float) {
+  calibration.scores(cal)
+}
+
+pub fn weights(cal: calibration.Calibration) -> List(Float) {
+  calibration.weights(cal)
+}
+
+pub fn n(cal: calibration.Calibration) -> Int {
+  calibration.n(cal)
+}
+
+pub fn n_eff(cal: calibration.Calibration) -> Float {
+  calibration.n_eff(cal)
+}
+
+pub fn lambda(cal: calibration.Calibration) -> Float {
+  calibration.lambda(cal)
+}
+
+pub fn mass(cal: calibration.Calibration) -> Float {
+  calibration.mass(cal)
+}
+
+pub fn alpha(cal: calibration.Calibration) -> Float {
+  calibration.alpha(cal)
+}
+
+pub fn threshold(cal: calibration.Calibration) -> Float {
+  calibration.threshold(cal)
+}
+
+pub fn n_labels(cal: calibration.Calibration) -> Int {
+  calibration.n_labels(cal)
+}
+
 pub fn decide(
   cal: calibration.Calibration,
   probs: List(Float),

@@ -39,10 +39,10 @@ pub fn huge_fit_200_test() {
   let assert Ok(cal) = calibration.fit(scores, weights.explicit(huge), 0.1)
   let assert Ok(uniform_cal) =
     calibration.fit(scores, weights.uniform(200), 0.1)
-  assert cal.threshold == uniform_cal.threshold
-  assert cal.threshold == 181.0 /. 200.0
-  assert cal.n_eff == 200.0
-  assert cal.mass == 200.0 /. 201.0
+  assert calibration.threshold(cal) == calibration.threshold(uniform_cal)
+  assert calibration.threshold(cal) == 181.0 /. 200.0
+  assert calibration.n_eff(cal) == 200.0
+  assert calibration.mass(cal) == 200.0 /. 201.0
 }
 
 pub fn tiny_alpha_default_bound_test() {

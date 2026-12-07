@@ -1,3 +1,5 @@
+import gleam/float
+import gleam/int
 import gleam/list
 import qhat/calibration
 import qhat/score
@@ -12,7 +14,7 @@ pub fn decide(cal: calibration.Calibration, probs: List(Float)) -> Decision {
   case check(cal, probs) {
     Error(r) -> Refused(r)
     Ok(_) -> {
-      let cutoff = 1.0 -. cal.threshold
+      let cutoff = 1.0 -. calibration.threshold(cal)
       let set = collect(probs, 0, [], fn(p) { p >=. cutoff })
       finish(set)
     }
@@ -25,10 +27,7 @@ pub fn decide_aps(
 ) -> Decision {
   case check(cal, probs) {
     Error(r) -> Refused(r)
-    Ok(_) -> {
-      let set = collect_aps(probs, probs, 0, [], cal.threshold)
-      finish(set)
-    }
+    Ok(_) -> finish(aps_set(probs, calibration.threshold(cal)))
   }
 }
 
@@ -36,39 +35,21 @@ fn check(
   cal: calibration.Calibration,
   probs: List(Float),
 ) -> Result(Nil, calibration.Refusal) {
-  case valid_calibration(cal) {
-    False -> Error(calibration.BadCalibration)
+  case score.valid_unit_interval(probs) {
+    False -> Error(calibration.BadProbs)
     True ->
-      case score.valid_unit_interval(probs) {
-        False -> Error(calibration.BadProbs)
+      case
+        calibration.n_labels(cal) > 0
+        && list.length(probs) != calibration.n_labels(cal)
+      {
         True ->
-          case cal.n_labels > 0 && list.length(probs) != cal.n_labels {
-            True ->
-              Error(calibration.LabelCountMismatch(
-                expected: cal.n_labels,
-                actual: list.length(probs),
-              ))
-            False ->
-              case cal.mass <. 1.0 -. cal.alpha {
-                True -> Error(calibration.InsufficientMass)
-                False -> Ok(Nil)
-              }
-          }
+          Error(calibration.LabelCountMismatch(
+            expected: calibration.n_labels(cal),
+            actual: list.length(probs),
+          ))
+        False -> Ok(Nil)
       }
   }
-}
-
-fn valid_calibration(cal: calibration.Calibration) -> Bool {
-  score.is_finite(cal.alpha)
-  && cal.alpha >. 0.0
-  && cal.alpha <. 1.0
-  && score.is_finite(cal.threshold)
-  && cal.threshold >=. 0.0
-  && cal.threshold <=. 1.0
-  && score.is_finite(cal.mass)
-  && cal.mass >=. 0.0
-  && cal.mass <=. 1.0
-  && cal.n_labels >= 0
 }
 
 fn collect(
@@ -87,19 +68,50 @@ fn collect(
   }
 }
 
-fn collect_aps(
-  all: List(Float),
-  rest: List(Float),
-  idx: Int,
-  acc: List(Int),
-  threshold: Float,
-) -> List(Int) {
+fn aps_set(probs: List(Float), threshold: Float) -> List(Int) {
+  let indexed = list.index_map(probs, fn(p, idx) { #(p, idx) })
+  let descending =
+    list.reverse(list.sort(indexed, fn(a, b) { float.compare(a.0, b.0) }))
+  let scored = assign_aps(descending, 0.0, [])
+  let by_index = list.sort(scored, fn(a, b) { int.compare(a.0, b.0) })
+  list.filter_map(by_index, fn(item) {
+    let #(idx, value) = item
+    case value <=. threshold {
+      True -> Ok(idx)
+      False -> Error(Nil)
+    }
+  })
+}
+
+fn assign_aps(
+  sorted: List(#(Float, Int)),
+  before: Float,
+  acc: List(#(Int, Float)),
+) -> List(#(Int, Float)) {
+  case sorted {
+    [] -> acc
+    [#(p, idx), ..rest] -> {
+      let #(group, rest2, group_sum) = take_ties(rest, p, [#(p, idx)], p)
+      let cumulative = before +. group_sum
+      let acc2 =
+        list.fold(group, acc, fn(a, item) { [#(item.1, cumulative), ..a] })
+      assign_aps(rest2, cumulative, acc2)
+    }
+  }
+}
+
+fn take_ties(
+  rest: List(#(Float, Int)),
+  p: Float,
+  group: List(#(Float, Int)),
+  sum: Float,
+) -> #(List(#(Float, Int)), List(#(Float, Int)), Float) {
   case rest {
-    [] -> list.reverse(acc)
-    [_, ..tail] ->
-      case score.aps(all, idx) <=. threshold {
-        True -> collect_aps(all, tail, idx + 1, [idx, ..acc], threshold)
-        False -> collect_aps(all, tail, idx + 1, acc, threshold)
+    [] -> #(group, [], sum)
+    [#(q, idx), ..tail] ->
+      case q == p {
+        True -> take_ties(tail, p, [#(q, idx), ..group], sum +. q)
+        False -> #(group, rest, sum)
       }
   }
 }

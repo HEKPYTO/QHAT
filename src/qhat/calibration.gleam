@@ -12,14 +12,13 @@ pub type Refusal {
   BadConfig
   BadScores
   BadProbs
-  BadCalibration
 }
 
 pub type Config {
   Config(alpha: Float, n_min: Int, n_eff_min: Float, n_labels: Int)
 }
 
-pub type Calibration {
+pub opaque type Calibration {
   Calibration(
     scores: List(Float),
     weights: List(Float),
@@ -31,6 +30,60 @@ pub type Calibration {
     threshold: Float,
     n_labels: Int,
   )
+}
+
+pub fn scores(cal: Calibration) -> List(Float) {
+  case cal {
+    Calibration(scores: scores, ..) -> scores
+  }
+}
+
+pub fn weights(cal: Calibration) -> List(Float) {
+  case cal {
+    Calibration(weights: weights, ..) -> weights
+  }
+}
+
+pub fn n(cal: Calibration) -> Int {
+  case cal {
+    Calibration(n: n, ..) -> n
+  }
+}
+
+pub fn n_eff(cal: Calibration) -> Float {
+  case cal {
+    Calibration(n_eff: n_eff, ..) -> n_eff
+  }
+}
+
+pub fn lambda(cal: Calibration) -> Float {
+  case cal {
+    Calibration(lambda: lambda, ..) -> lambda
+  }
+}
+
+pub fn mass(cal: Calibration) -> Float {
+  case cal {
+    Calibration(mass: mass, ..) -> mass
+  }
+}
+
+pub fn alpha(cal: Calibration) -> Float {
+  case cal {
+    Calibration(alpha: alpha, ..) -> alpha
+  }
+}
+
+pub fn threshold(cal: Calibration) -> Float {
+  case cal {
+    Calibration(threshold: threshold, ..) -> threshold
+  }
+}
+
+pub fn n_labels(cal: Calibration) -> Int {
+  case cal {
+    Calibration(n_labels: n_labels, ..) -> n_labels
+  }
 }
 
 pub fn default_config(alpha: Float) -> Config {

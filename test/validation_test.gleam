@@ -102,30 +102,6 @@ pub fn infinite_weights_refused_test() {
   }
 }
 
-pub fn bad_calibration_threshold_nan_test() {
-  case float.parse("NaN") {
-    Ok(nan) -> {
-      let cal =
-        calibration.Calibration(
-          scores: nine_scores(),
-          weights: list.repeat(1.0, 9),
-          n: 9,
-          n_eff: 9.0,
-          lambda: 1.0,
-          mass: 0.9,
-          alpha: 0.1,
-          threshold: nan,
-          n_labels: 3,
-        )
-      assert gate.decide(cal, [0.9, 0.05, 0.05])
-        == gate.Refused(calibration.BadCalibration)
-    }
-    Error(_) -> {
-      assert float.parse("NaN") == Error(Nil)
-    }
-  }
-}
-
 pub fn bad_probs_nan_test() {
   case float.parse("NaN") {
     Ok(nan) -> {
@@ -151,23 +127,6 @@ pub fn negative_n_labels_config_test() {
       weights.uniform(9),
     )
     == Error(calibration.BadConfig)
-}
-
-pub fn negative_n_labels_calibration_test() {
-  let cal =
-    calibration.Calibration(
-      scores: nine_scores(),
-      weights: list.repeat(1.0, 9),
-      n: 9,
-      n_eff: 9.0,
-      lambda: 1.0,
-      mass: 0.9,
-      alpha: 0.1,
-      threshold: 0.9,
-      n_labels: -1,
-    )
-  assert gate.decide(cal, [0.9, 0.05, 0.05])
-    == gate.Refused(calibration.BadCalibration)
 }
 
 pub fn negative_n_min_test() {
@@ -221,23 +180,6 @@ pub fn prob_above_one_test() {
   assert gate.decide(cal, [1.5, 0.0]) == gate.Refused(calibration.BadProbs)
 }
 
-pub fn bad_calibration_alpha_test() {
-  let cal =
-    calibration.Calibration(
-      scores: nine_scores(),
-      weights: list.repeat(1.0, 9),
-      n: 9,
-      n_eff: 9.0,
-      lambda: 1.0,
-      mass: 0.9,
-      alpha: 1.5,
-      threshold: 0.9,
-      n_labels: 3,
-    )
-  assert gate.decide(cal, [0.9, 0.05, 0.05])
-    == gate.Refused(calibration.BadCalibration)
-}
-
 pub fn valid_fit_still_ok_test() {
   let assert Ok(cal) =
     calibration.fit_with_config(
@@ -245,7 +187,7 @@ pub fn valid_fit_still_ok_test() {
       nine_scores(),
       weights.uniform(9),
     )
-  assert cal.threshold == 0.9
+  assert calibration.threshold(cal) == 0.9
 }
 
 fn nine_scores() -> List(Float) {

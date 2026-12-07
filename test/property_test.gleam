@@ -112,7 +112,7 @@ pub fn lac_gate_matches_direct_comparison_test() {
   let expected =
     list.reverse(
       list.index_fold(probs, [], fn(acc, p, idx) {
-        case p >=. 1.0 -. cal.threshold {
+        case p >=. 1.0 -. calibration.threshold(cal) {
           True -> [idx, ..acc]
           False -> acc
         }
@@ -140,7 +140,7 @@ pub fn aps_gate_matches_direct_comparison_test() {
   let expected =
     list.reverse(
       list.index_fold(probs, [], fn(acc, _, idx) {
-        case score.aps(probs, idx) <=. cal.threshold {
+        case score.aps(probs, idx) <=. calibration.threshold(cal) {
           True -> [idx, ..acc]
           False -> acc
         }
@@ -355,9 +355,9 @@ pub fn huge_weights_match_uniform_test() {
     )
   let assert Ok(uniform_cal) =
     calibration.fit_with_config(config, scores, weights.uniform(n))
-  assert cal.threshold == uniform_cal.threshold
-  assert cal.mass == uniform_cal.mass
-  assert cal.n_eff == uniform_cal.n_eff
+  assert calibration.threshold(cal) == calibration.threshold(uniform_cal)
+  assert calibration.mass(cal) == calibration.mass(uniform_cal)
+  assert calibration.n_eff(cal) == calibration.n_eff(uniform_cal)
 }
 
 pub fn tiny_alpha_boundaries_test() {
@@ -390,9 +390,6 @@ pub fn mass_boundary_test() {
       weights.uniform(9),
     )
     == Error(calibration.InsufficientMass)
-  let below = calibration.Calibration(..cal, mass: 0.89)
-  assert gate.decide(below, [0.9, 0.05, 0.05])
-    == gate.Refused(calibration.InsufficientMass)
 }
 
 pub fn n_eff_floor_boundary_test() {
@@ -404,8 +401,8 @@ pub fn n_eff_floor_boundary_test() {
       list.repeat(0.5, 81),
       weights.uniform(81),
     )
-  assert cal.n_eff == 81.0
-  assert cal.threshold == 0.5
+  assert calibration.n_eff(cal) == 81.0
+  assert calibration.threshold(cal) == 0.5
   assert calibration.fit_with_config(
       config,
       list.repeat(0.5, 80),
@@ -440,9 +437,9 @@ pub fn huge_weight_boundary_test() {
       [0.2, 0.8],
       weights.explicit([1.0e308, 1.0e308]),
     )
-  assert cal.threshold == 0.8
-  assert cal.n_eff == 2.0
-  assert cal.mass == 2.0 /. 3.0
+  assert calibration.threshold(cal) == 0.8
+  assert calibration.n_eff(cal) == 2.0
+  assert calibration.mass(cal) == 2.0 /. 3.0
 }
 
 pub fn gate_tie_boundaries_test() {
@@ -452,7 +449,7 @@ pub fn gate_tie_boundaries_test() {
       list.repeat(0.5, 9),
       weights.uniform(9),
     )
-  assert cal.threshold == 0.5
+  assert calibration.threshold(cal) == 0.5
   assert gate.decide(cal, [0.5, 0.49, 0.5]) == gate.Abstain([0, 2])
   assert gate.decide(cal, [0.5, 0.4, 0.4]) == gate.Accept(0)
   assert gate.decide(cal, [1.0, 1.0, 1.0]) == gate.Abstain([0, 1, 2])
@@ -464,7 +461,7 @@ pub fn gate_tie_boundaries_test() {
       list.repeat(1.0, 9),
       weights.uniform(9),
     )
-  assert full.threshold == 1.0
+  assert calibration.threshold(full) == 1.0
   assert gate.decide_aps(full, [0.5, 0.5, 0.0]) == gate.Abstain([0, 1, 2])
   let assert Ok(no_labels) =
     calibration.fit_with_config(

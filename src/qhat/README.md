@@ -180,6 +180,19 @@ other set, including the empty set and the full set, is
 `Abstain(labels)`. Accept means the set is a singleton. It does not
 mean the label is known to be correct.
 
+## Performance and limits
+
+- `fit` is O(n log n) time in calibration points `n`: the weighted quantile sorts the (score, weight) pairs. It is O(n) memory: the expanded weights and scores are stored in the `Calibration` record, plus the scaled and sorted pair lists used during the quantile walk.
+- `decide` (LAC) is O(k) in candidate labels `k`: one pass over the candidate probabilities. `decide_aps` is O(k^2): it recomputes the APS score of every candidate against the full probability list.
+- No code in `src/` does IO or network access. Every function is pure over caller-supplied lists and floats; the caller supplies scores, weights, and candidate probabilities.
+- The synthetic bench in `eval/` (`gleam run -m bench`) fixes 6 labels and reports millisecond-scale fit and decide times in its documented example summary. It exercises `decide`, not `decide_aps`. No large-label benchmark exists in this repository, so APS cost at large `k` follows from the quadratic algorithm above and is not measured.
+- Residual risks:
+  - Coverage is marginal over calibration and test draws, not conditional on a subgroup, a subject, or a single candidate. See the coverage caveat below.
+  - Caller-supplied weights are not estimated by the library. Weight quality is the caller responsibility; `fit` checks weight shape and collapse statistics only.
+  - The APS gate is quadratic in candidate count, so large label counts pay O(k^2) per decision.
+  - Public `Calibration` constructors can be forged by hand. The gate checks only the stored `alpha`, `threshold`, `mass`, and `n_labels` fields (plus the mass recheck in step 4 above); it does not verify that `scores`, `weights`, `n`, `n_eff`, or `lambda` are consistent with the stored threshold.
+  - The eval estimator is TF-IDF logistic regression. It is not the paper MiniLM plus XGBoost estimator, and results using the eval estimator do not establish results for that estimator. See [eval/README.md](../../eval/README.md).
+
 ## Coverage caveat
 
 Coverage is marginal over the calibration and test draws, under

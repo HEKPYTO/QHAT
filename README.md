@@ -78,6 +78,12 @@ Evaluation on cached MMLU logits (Llama-2-7B, `base` prompt, `icl1`, 6 options, 
 
 These are the three eligible pairs where plain coverage fell below 0.88. Estimated weighting repaired all three into the [0.88, 0.92] band with set-size ratio at most 1.0712. This result is specific to the TF-IDF logistic-regression estimator; the embedding estimator used in the papers remains untested in this evaluation.
 
+## Performance and limits
+
+- `fit` is O(n log n) time and O(n) memory in calibration points `n`. `decide` (LAC) is O(k) and `decide_aps` is O(k^2) in candidate labels `k`. Code in `src/` does no IO and no network access; the caller supplies scores and weights.
+- The synthetic bench in `eval/` uses 6 labels and is millisecond scale for fit and decide in its documented example summary. No large-label benchmark exists, so large `k` cost is known from the gate algorithms, not measured.
+- Residual risks: coverage is marginal, not conditional; caller-supplied weights are not estimated by the library; the APS gate is quadratic in `k`; public `Calibration` constructors can be forged, though the gate checks `alpha`, `threshold`, `mass`, and `n_labels`; the eval estimator is TF-IDF logistic regression, not the paper MiniLM plus XGBoost estimator. See [src/qhat/README.md](src/qhat/README.md) for detail.
+
 ## Development
 
 ```sh
@@ -102,6 +108,7 @@ Repository docs (the Hex package includes this README only):
 - [src/README.md](src/README.md): facade module `qhat` in `src/qhat.gleam`, its re-exported modules, and its valid-input domain.
 - [src/qhat/README.md](src/qhat/README.md): module API, score and quantile semantics, refusal predicates, and coverage caveats.
 - [eval/README.md](eval/README.md): Phase 0 and Phase 0.5 evaluation protocol, provenance, and results.
+- [test/README.md](test/README.md): the four test suites, test count, property test seed, and the Erlang and JavaScript test commands.
 
 ## License
 

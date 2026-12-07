@@ -7,15 +7,23 @@ on:
       - main
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        otp: ["27", "28", "29"]
+        gleam: ["1.18.1", "1.19.2"]
     steps:
       - uses: actions/checkout@v7
       - uses: erlef/setup-beam@v1
         with:
-          otp-version: "29"
-          gleam-version: "1.18.1"
+          otp-version: ${{ matrix.otp }}
+          gleam-version: ${{ matrix.gleam }}
           rebar3-version: "3"
       - name: markdown gate
         run: |
@@ -31,9 +39,18 @@ jobs:
       - run: gleam format --check src test
       - run: gleam format --check src test
         working-directory: eval
-      - run: gleam build --warnings-as-errors
+      - if: ${{ matrix.otp == '29' && matrix.gleam == '1.19.2' }}
+        run: gleam test --target javascript
+      - if: ${{ matrix.otp == '29' && matrix.gleam == '1.19.2' }}
+        run: gleam docs build
+      - if: ${{ matrix.otp == '29' && matrix.gleam == '1.19.2' }}
+        run: gleam export hex-tarball
+      - if: ${{ matrix.otp == '29' && matrix.gleam == '1.19.2' }}
+        run: gleam build --warnings-as-errors
         working-directory: eval
-      - run: gleam test
+      - if: ${{ matrix.otp == '29' && matrix.gleam == '1.19.2' }}
+        run: gleam test
         working-directory: eval
-      - run: gleam run -m bench
+      - if: ${{ matrix.otp == '29' && matrix.gleam == '1.19.2' }}
+        run: gleam run -m bench
         working-directory: eval

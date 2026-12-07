@@ -1,5 +1,5 @@
 -module(qhat_eval_ffi).
--export([read_file/1, write_file/2, halt/1]).
+-export([read_file/1, write_file/2, halt/1, getenv/1]).
 
 read_file(Path) ->
     case file:read_file(Path) of
@@ -15,3 +15,9 @@ write_file(Path, Bin) ->
 
 halt(Code) ->
     erlang:halt(Code).
+
+getenv(Key) ->
+    case os:getenv(binary_to_list(Key)) of
+        false -> {error, nil};
+        Value -> {ok, iolist_to_binary(Value)}
+    end.

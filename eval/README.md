@@ -11,6 +11,10 @@ Fetched at eval time into `eval/data/` (gitignored, never committed):
 | File | Source URL | Licence | Size |
 | --- | --- | --- | --- |
 | `Llama-2-7b-hf_mmlu_10k_base_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl | MIT | 649982 bytes |
+| `Llama-2-7b-hf_mmlu_10k_shared_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_shared_icl1.pkl | MIT | 649982 bytes |
+| `Llama-2-7b-hf_mmlu_10k_task_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_task_icl1.pkl | MIT | 649982 bytes |
+| `Llama-2-13b-hf_mmlu_10k_base_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-13b-hf_mmlu_10k_base_icl1.pkl | MIT | 649982 bytes |
+| `Llama-2-70b-hf_mmlu_10k_base_icl1.pkl` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-70b-hf_mmlu_10k_base_icl1.pkl | MIT | 649982 bytes |
 | `mmlu_10k.json` | https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/data/mmlu_10k.json | MIT | 7549184 bytes |
 
 Repository: https://github.com/smartyfh/LLM-Uncertainty-Bench at commit
@@ -24,6 +28,10 @@ logits. The MMLU JSON has 10000 items; ids run 0 to 9999 in file order.
 ```sh
 mkdir -p eval/data
 curl -L --fail -o eval/data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl
+curl -L --fail -o eval/data/Llama-2-7b-hf_mmlu_10k_shared_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_shared_icl1.pkl
+curl -L --fail -o eval/data/Llama-2-7b-hf_mmlu_10k_task_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-7b-hf_mmlu_10k_task_icl1.pkl
+curl -L --fail -o eval/data/Llama-2-13b-hf_mmlu_10k_base_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-13b-hf_mmlu_10k_base_icl1.pkl
+curl -L --fail -o eval/data/Llama-2-70b-hf_mmlu_10k_base_icl1.pkl https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/outputs_base/Llama-2-70b-hf_mmlu_10k_base_icl1.pkl
 curl -L --fail -o eval/data/mmlu_10k.json https://raw.githubusercontent.com/smartyfh/LLM-Uncertainty-Bench/5d189dcc54dbde7f6a327e7139142aa41ff7c42c/data/mmlu_10k.json
 ```
 
@@ -36,16 +44,25 @@ gleam test
 gleam run -m bench
 ```
 
-`gleam run -m bench` benchmarks fit and decide timings on generated items for all 12 ordered pairs in the Results table below, at the documented per-pair counts (labels = 6, alpha = 0.1). It prints one line per pair with generation, fit, and decide timings, threshold, and accept, abstain, and refused counts, then a summary line with the maximum fit and decide timings across pairs. Example summary from an actual run:
+`gleam run -m bench` benchmarks fit and decide timings on generated items for all 12 ordered pairs in the Results table below, at the documented per-pair counts (labels = 6, alpha = 0.1). It prints one line per pair with generation, fit, and decide timings, threshold, and accept, abstain, and refused counts, then a summary line with the maximum fit and decide timings across pairs. After that section, a large-k scale section fits a real calibration with `n_labels = k` for k in [6, 64, 256, 1024, 4096] (deterministic generated probabilities, n_cal = 500, n_test = 200, alpha = 0.1) and times LAC `decide` and APS `decide_aps` using a microsecond timer. Each scale line prints `fit_ms`, per-decision `decide_lac_us` and `decide_aps_us`, `lac_decisions_per_sec` and `aps_decisions_per_sec`, plus LAC and APS checksums and accept/abstain/refused counts. Example summary from an actual run:
 
 ```
-summary max_fit_ms=3 max_decide_ms=1
+summary max_fit_ms=4 max_decide_ms=5
 ```
 
-`gleam run` reads `data/mmlu_10k.json` and
-`data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl`, writes `data/converted.jsonl`
-(10000 rows: id, subject, 6 logits), then prints the results table and the
-kill/pass flags. Paths are relative to the `eval/` directory.
+`gleam run` reads `data/mmlu_10k.json` and a pickle selection, writes
+`data/converted.jsonl` (10000 rows: id, subject, 6 logits), then prints the
+results table and the kill/pass flags. Paths are relative to the `eval/`
+directory. It prints the selected pickle as `pickle_path=...`.
+
+Environment selection (run from `eval/`):
+
+- `QHAT_PKL`: pickle path relative to `eval/`. Default:
+  `data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl`.
+- `QHAT_EST_WEIGHTS`: estimated-weights path relative to `eval/`. Default:
+  `data/estimated_weights.jsonl`. The value `none` disables estimated
+  weights (the estimated columns are reported unavailable and the Phase 0.5
+  verdict is `UNVERIFIED`); plain and oracle numbers are unchanged.
 
 ## Converter approach
 
@@ -59,7 +76,7 @@ kill/pass flags. Paths are relative to the `eval/` directory.
 - `src/mmlu.gleam` reads the pretty-printed MMLU JSON line by line and picks
   out subject, supcategory, answer and id per record.
 - Erlang FFI inside `eval/` (`src/qhat_eval_ffi.erl`, wrapped by
-  `src/ffi.gleam`) is used only for file read/write and process exit.
+  `src/ffi.gleam`) is used only for file read/write, environment lookup, and process exit.
 - `src/cp.gleam` implements softmax LAC scores, the regularised weighted
   quantile from architecture section 3.2, the oracle weight variants, and pair
   evaluation. `src/qhat_eval.gleam` is the entry point.
@@ -277,3 +294,32 @@ estimator above, not to the paper MiniLM plus XGBoost estimator, which
 remains untested. An independent jq recomputation of the weighted quantile
 for STEM to social sciences from `converted.jsonl` and the exported weights
 matched the Gleam coverage, size, `n_eff`, lambda, and mass.
+
+## Large-k benchmark scale
+
+Scale lines from an actual `gleam run -m bench` run (timings vary between
+runs; checksums and counts are deterministic for the generated inputs):
+
+```
+scale k=6 n_cal=500 n_test=200 fit_ms=0.204 decide_lac_us=0.41 decide_aps_us=11.12 lac_decisions_per_sec=2439024.3902439023 aps_decisions_per_sec=89928.05755395684 lac_checksum=1760 aps_checksum=1759 lac_accept=8 lac_abstain=192 lac_refused=0 aps_accept=7 aps_abstain=193 aps_refused=0
+scale k=64 n_cal=500 n_test=200 fit_ms=0.117 decide_lac_us=2.275 decide_aps_us=12.43 lac_decisions_per_sec=439560.43956043955 aps_decisions_per_sec=80450.52292839903 lac_checksum=205309 aps_checksum=349887 lac_accept=0 lac_abstain=200 lac_refused=0 aps_accept=0 aps_abstain=200 aps_refused=0
+scale k=256 n_cal=500 n_test=200 fit_ms=0.122 decide_lac_us=9.745 decide_aps_us=89.815 lac_decisions_per_sec=102616.72652642381 aps_decisions_per_sec=11133.99766186049 lac_checksum=2890724 aps_checksum=6161130 lac_accept=0 lac_abstain=200 lac_refused=0 aps_accept=0 aps_abstain=200 aps_refused=0
+scale k=1024 n_cal=500 n_test=200 fit_ms=0.126 decide_lac_us=66.86 decide_aps_us=519.945 lac_decisions_per_sec=14956.625785222854 aps_decisions_per_sec=1923.2803469597745 lac_checksum=36792397 aps_checksum=102671719 lac_accept=0 lac_abstain=200 lac_refused=0 aps_accept=0 aps_abstain=200 aps_refused=0
+scale k=4096 n_cal=500 n_test=200 fit_ms=0.13 decide_lac_us=250.985 decide_aps_us=2013.95 lac_decisions_per_sec=3984.3018507082097 aps_decisions_per_sec=496.53665681868966 lac_checksum=746073935 aps_checksum=1671237683 lac_accept=0 lac_abstain=200 lac_refused=0 aps_accept=0 aps_abstain=200 aps_refused=0
+```
+
+## Multi-model plain coverage (MMLU only)
+
+The dataset is still MMLU only: every run below uses the same
+`mmlu_10k.json` items and the same 12 ordered cross-category pairs at
+alpha = 0.10. Only the model logits pickle changes. The 7b base run uses
+the existing estimated weights; the other four runs use
+`QHAT_EST_WEIGHTS=none`, so only plain coverage is summarised here.
+
+| Model | Prompt | Min plain coverage | Max plain coverage | Pairs below 0.88 (of 12) |
+| --- | --- | --- | --- | --- |
+| Llama-2-7b-hf | base | 0.8626 | 0.9435 | 3 |
+| Llama-2-7b-hf | shared | 0.8374 | 0.9451 | 4 |
+| Llama-2-7b-hf | task | 0.8402 | 0.9415 | 4 |
+| Llama-2-13b-hf | base | 0.8914 | 0.9131 | 0 |
+| Llama-2-70b-hf | base | 0.8667 | 0.9158 | 2 |

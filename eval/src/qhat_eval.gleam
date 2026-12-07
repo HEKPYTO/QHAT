@@ -45,9 +45,11 @@ pub type PairResult {
 }
 
 pub fn main() -> Nil {
+  let pkl_path = pickle_path()
+  io.println(string.concat(["pickle_path=", pkl_path]))
   case ffi.read_file("data/mmlu_10k.json") {
     Ok(json_bytes) -> {
-      case ffi.read_file("data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl") {
+      case ffi.read_file(pkl_path) {
         Ok(pkl_bytes) -> run(json_bytes, pkl_bytes)
         Error(e) -> {
           io.println("ERROR read pickle: " <> e)
@@ -59,6 +61,14 @@ pub fn main() -> Nil {
       io.println("ERROR read mmlu json: " <> e)
       ffi.halt(1)
     }
+  }
+}
+
+fn pickle_path() -> String {
+  case ffi.getenv("QHAT_PKL") {
+    Ok("") -> "data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl"
+    Ok(path) -> path
+    Error(_) -> "data/Llama-2-7b-hf_mmlu_10k_base_icl1.pkl"
   }
 }
 
@@ -132,7 +142,19 @@ fn proceed(raws: List(mmlu.Raw), pairs: List(#(Int, List(Float)))) -> Nil {
 }
 
 fn load_est_weights() -> dict.Dict(est_weights.Key, Float) {
-  case ffi.read_file("data/estimated_weights.jsonl") {
+  case ffi.getenv("QHAT_EST_WEIGHTS") {
+    Ok("none") -> {
+      io.println("estimated weights disabled: QHAT_EST_WEIGHTS=none")
+      dict.new()
+    }
+    Ok("") -> load_est_weights_from("data/estimated_weights.jsonl")
+    Ok(path) -> load_est_weights_from(path)
+    Error(_) -> load_est_weights_from("data/estimated_weights.jsonl")
+  }
+}
+
+fn load_est_weights_from(path: String) -> dict.Dict(est_weights.Key, Float) {
+  case ffi.read_file(path) {
     Ok(bytes) -> {
       case bit_array.to_string(bytes) {
         Ok(text) -> {

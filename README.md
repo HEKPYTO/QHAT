@@ -1,6 +1,7 @@
 # QHAT
 
 [![Hex version](https://img.shields.io/hexpm/v/qhat)](https://hex.pm/packages/qhat)
+[![CI](https://img.shields.io/github/actions/workflow/status/HEKPYTO/QHAT/test.yml)](https://github.com/HEKPYTO/QHAT/actions/workflows/test.yml)
 ![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)
 
 QHAT is a pure Gleam library that turns caller-supplied confidence scores into conformal prediction sets and accept or abstain decisions, with finite-sample marginal coverage under exchangeability assumptions and with explicit refusal when calibration data is too thin, weights collapse, or the supplied weights leave too little finite mass to support a decision.
@@ -111,7 +112,7 @@ Estimated weights exist only for the 7b base run. The other runs above are plain
 - Licence: Apache-2.0. See [LICENSE](LICENSE).
 - Releases follow Semantic Versioning.
 - No support SLA is offered.
-- There is no public issue tracker while the repository remains private.
+- The repository is public. Use the public issue tracker for bug reports and usage questions: https://github.com/HEKPYTO/QHAT/issues
 - This release makes no claim of external or industrial adoption. The evaluation evidence is the MMLU results above.
 
 ## Development

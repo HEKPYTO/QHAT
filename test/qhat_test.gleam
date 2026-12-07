@@ -2,6 +2,7 @@ import gleam/float
 import gleam/int
 import gleam/list
 import gleeunit
+import qhat
 import qhat/calibration
 import qhat/gate
 import qhat/quantile
@@ -27,7 +28,6 @@ pub fn aps_no_ties_test() {
 }
 
 pub fn aps_all_ties_included_test() {
-  // label 0: mass above 0.25 is 0.5, tied mass is 0.25 + 0.25, total 1.0
   let probs = [0.25, 0.5, 0.25]
   assert score.aps(probs, 0) == 1.0
   assert score.aps(probs, 1) == 0.5
@@ -37,21 +37,16 @@ pub fn aps_all_ties_included_test() {
 
 pub fn uniform_coherence_exact_test() {
   let scores = hundredths()
-  let pairs = zip_scores(scores, list.repeat(1.0, 99))
+  let pairs = list.zip(scores, list.repeat(1.0, 99))
   assert quantile.weighted_quantile(pairs, 0.01) == quantile.Finite(0.99)
   assert quantile.weighted_quantile(pairs, 0.05) == quantile.Finite(0.95)
   assert quantile.weighted_quantile(pairs, 0.1) == quantile.Finite(0.9)
   assert quantile.weighted_quantile(pairs, 0.2) == quantile.Finite(0.8)
   assert quantile.weighted_quantile(pairs, 0.5) == quantile.Finite(0.5)
-  assert nth(scores, 98) == 0.99
-  assert nth(scores, 94) == 0.95
-  assert nth(scores, 89) == 0.9
-  assert nth(scores, 79) == 0.8
-  assert nth(scores, 49) == 0.5
 }
 
 pub fn unbounded_mass_quantile_test() {
-  let pairs = zip_scores([0.1, 0.2, 0.3, 0.4], list.repeat(1.0, 4))
+  let pairs = list.zip([0.1, 0.2, 0.3, 0.4], list.repeat(1.0, 4))
   assert quantile.weighted_quantile(pairs, 0.1) == quantile.Unbounded
 }
 
@@ -59,20 +54,19 @@ pub fn scale_invariance_test() {
   let scores = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
   let base = [1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 3.0]
   let scaled = list.map(base, fn(w) { w *. 3.0 })
-  let a = quantile.weighted_quantile(zip_scores(scores, base), 0.25)
-  let b = quantile.weighted_quantile(zip_scores(scores, scaled), 0.25)
+  let a = quantile.weighted_quantile(list.zip(scores, base), 0.25)
+  let b = quantile.weighted_quantile(list.zip(scores, scaled), 0.25)
   assert a == b
   assert weights.n_eff(scaled) == weights.n_eff(base)
   assert weights.mass(scaled) == weights.mass(base)
-  assert weights.n_eff(list.repeat(1.0, 9)) == 9.0
 }
 
-pub fn alpha_zero_unbounded_test() {
-  let pairs = zip_scores(nine_scores(), list.repeat(1.0, 9))
+pub fn alpha_zero_bad_config_test() {
+  let pairs = list.zip(nine_scores(), list.repeat(1.0, 9))
   assert quantile.weighted_quantile(pairs, 0.0) == quantile.Unbounded
   let config = loose_config(0.0)
   assert calibration.fit_with_config(config, nine_scores(), weights.uniform(9))
-    == Error(calibration.InsufficientMass)
+    == Error(calibration.BadConfig)
 }
 
 pub fn too_few_points_test() {
@@ -81,7 +75,6 @@ pub fn too_few_points_test() {
 }
 
 pub fn low_n_eff_test() {
-  // mass 10.91/11.91 passes at alpha 0.1, n_eff about 13.2 is below 81
   let skewed = list.append(list.repeat(1.0, 9), list.repeat(0.01, 191))
   let scores = list.repeat(0.5, 200)
   assert calibration.fit(scores, weights.explicit(skewed), 0.1)
@@ -192,15 +185,6 @@ pub fn predict_time_insufficient_mass_test() {
     == gate.Refused(calibration.InsufficientMass)
 }
 
-pub fn monotonicity_quantile_test() {
-  let pairs = zip_scores(hundredths(), list.repeat(1.0, 99))
-  assert quantile.weighted_quantile(pairs, 0.01) == quantile.Finite(0.99)
-  assert quantile.weighted_quantile(pairs, 0.05) == quantile.Finite(0.95)
-  assert quantile.weighted_quantile(pairs, 0.1) == quantile.Finite(0.9)
-  assert quantile.weighted_quantile(pairs, 0.2) == quantile.Finite(0.8)
-  assert quantile.weighted_quantile(pairs, 0.5) == quantile.Finite(0.5)
-}
-
 pub fn prediction_sets_nested_test() {
   let assert Ok(at_half) =
     calibration.fit_with_config(
@@ -248,6 +232,148 @@ pub fn weight_stats_test() {
   assert weights.mass([0.0, 0.0]) == 0.0
 }
 
+pub fn facade_default_config_test() {
+  let config: qhat.Config = qhat.default_config(0.1)
+  assert config.alpha == 0.1
+  assert config.n_min == 200
+  assert config.n_labels == 0
+  assert config.n_eff_min == 81.0
+  assert qhat.default_n_eff_min(0.0) == 1.0e308
+  assert qhat.default_n_eff_min(-1.0) == 1.0e308
+}
+
+pub fn facade_fit_200_uniform_test() {
+  let assert Ok(cal) = qhat.fit(list.repeat(0.5, 200), qhat.uniform(200), 0.1)
+  let typed: qhat.Calibration = cal
+  assert typed.n == 200
+  assert typed.n_eff == 200.0
+  assert typed.lambda == 1.0
+  assert typed.mass == 200.0 /. 201.0
+  assert typed.alpha == 0.1
+  assert typed.threshold == 0.5
+  assert typed.n_labels == 0
+  assert typed.weights == list.repeat(1.0, 200)
+  assert typed.scores == list.repeat(0.5, 200)
+}
+
+pub fn facade_weights_test() {
+  assert qhat.values(qhat.uniform(4)) == [1.0, 1.0, 1.0, 1.0]
+  assert qhat.values(qhat.explicit([2.0, 0.5])) == [2.0, 0.5]
+  assert qhat.values(qhat.uniform(0)) == []
+  assert qhat.values(qhat.uniform(-1)) == []
+  let ws: qhat.Weights = qhat.explicit([0.5, 2.0])
+  assert qhat.values(ws) == [0.5, 2.0]
+  let err: qhat.WeightError = weights.NegativeWeight
+  let refusal: qhat.Refusal = calibration.BadWeights(err)
+  let config: qhat.Config =
+    calibration.Config(alpha: 0.1, n_min: 9, n_eff_min: 0.0, n_labels: 3)
+  assert qhat.fit_with_config(
+      config,
+      nine_scores(),
+      qhat.explicit([-1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]),
+    )
+    == Error(refusal)
+}
+
+pub fn facade_scores_test() {
+  assert qhat.lac([0.75, 0.25], 0) == 0.25
+  assert qhat.lac([0.75, 0.25], 1) == 0.75
+  assert qhat.aps([0.5, 0.25, 0.125, 0.125], 0) == 0.5
+  assert qhat.aps([0.5, 0.25, 0.125, 0.125], 1) == 0.75
+}
+
+pub fn facade_fit_and_decide_test() {
+  let config: qhat.Config =
+    calibration.Config(alpha: 0.1, n_min: 9, n_eff_min: 0.0, n_labels: 3)
+  let ws: qhat.Weights = qhat.uniform(9)
+  let assert Ok(cal) = qhat.fit_with_config(config, nine_scores(), ws)
+  let typed: qhat.Calibration = cal
+  assert typed.threshold == 0.9
+  let decision: qhat.Decision = qhat.decide(typed, [0.9, 0.05, 0.05])
+  assert decision == gate.Accept(0)
+  assert qhat.decide_aps(typed, [0.4, 0.4, 0.2]) == gate.Abstain([0, 1])
+}
+
+pub fn weighted_quantile_reversed_weights_test() {
+  let pairs = [#(0.9, 6.0), #(0.5, 1.0), #(0.3, 2.0), #(0.1, 1.0)]
+  assert quantile.weighted_quantile(pairs, 0.5) == quantile.Finite(0.9)
+}
+
+pub fn decide_aps_refusals_test() {
+  let config: qhat.Config =
+    calibration.Config(alpha: 0.2, n_min: 9, n_eff_min: 0.0, n_labels: 3)
+  let assert Ok(cal) =
+    qhat.fit_with_config(config, nine_scores(), qhat.uniform(9))
+  let mismatch: qhat.Refusal = calibration.LabelCountMismatch(3, 2)
+  assert qhat.decide_aps(cal, [0.5, 0.5]) == gate.Refused(mismatch)
+  let low_mass: qhat.Calibration =
+    calibration.Calibration(
+      scores: nine_scores(),
+      weights: list.repeat(1.0, 9),
+      n: 9,
+      n_eff: 9.0,
+      lambda: 1.0,
+      mass: 0.5,
+      alpha: 0.1,
+      threshold: 0.9,
+      n_labels: 3,
+    )
+  assert qhat.decide_aps(low_mass, [0.9, 0.05, 0.05])
+    == gate.Refused(calibration.InsufficientMass)
+}
+
+pub fn decide_aps_abstain_test() {
+  let assert Ok(at_tenth) =
+    qhat.fit_with_config(
+      calibration.Config(alpha: 0.1, n_min: 9, n_eff_min: 0.0, n_labels: 3),
+      nine_scores(),
+      qhat.uniform(9),
+    )
+  assert qhat.decide_aps(at_tenth, [0.4, 0.4, 0.2]) == gate.Abstain([0, 1])
+  let assert Ok(at_fifth) =
+    qhat.fit_with_config(
+      calibration.Config(alpha: 0.2, n_min: 9, n_eff_min: 0.0, n_labels: 3),
+      nine_scores(),
+      qhat.uniform(9),
+    )
+  assert qhat.decide_aps(at_fifth, [0.9, 0.05, 0.05]) == gate.Abstain([])
+}
+
+pub fn decide_aps_boundary_test() {
+  let assert Ok(cal) =
+    qhat.fit_with_config(
+      calibration.Config(alpha: 0.2, n_min: 9, n_eff_min: 0.0, n_labels: 3),
+      nine_scores(),
+      qhat.uniform(9),
+    )
+  assert cal.threshold == 0.8
+  assert qhat.decide_aps(cal, [0.8, 0.1, 0.1]) == gate.Accept(0)
+}
+
+pub fn lac_e2e_test() {
+  let scores =
+    list.map(list.repeat([0.75, 0.125, 0.125], 9), fn(probs) {
+      qhat.lac(probs, 0)
+    })
+  let config: qhat.Config =
+    calibration.Config(alpha: 0.1, n_min: 9, n_eff_min: 0.0, n_labels: 3)
+  let assert Ok(cal) = qhat.fit_with_config(config, scores, qhat.uniform(9))
+  assert cal.threshold == 0.25
+  let decision: qhat.Decision = qhat.decide(cal, [0.75, 0.125, 0.125])
+  assert decision == gate.Accept(0)
+}
+
+pub fn aps_e2e_test() {
+  let scores =
+    list.map(list.repeat([0.5, 0.25, 0.25], 200), fn(probs) {
+      qhat.aps(probs, 0)
+    })
+  let assert Ok(cal) = qhat.fit(scores, qhat.uniform(200), 0.2)
+  assert cal.threshold == 0.5
+  let decision: qhat.Decision = qhat.decide_aps(cal, [0.5, 0.25, 0.25])
+  assert decision == gate.Accept(0)
+}
+
 fn nine_scores() -> List(Float) {
   [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 }
@@ -272,35 +398,5 @@ fn hundredths_go(n: Int, acc: List(Float)) -> List(Float) {
   case n > 99 {
     True -> list.reverse(acc)
     False -> hundredths_go(n + 1, [int.to_float(n) /. 100.0, ..acc])
-  }
-}
-
-fn nth(items: List(a), idx: Int) -> a {
-  case items {
-    [] -> panic as "index out of range"
-    [first, ..rest] ->
-      case idx {
-        0 -> first
-        _ -> nth(rest, idx - 1)
-      }
-  }
-}
-
-fn zip_scores(scores: List(Float), ws: List(Float)) -> List(#(Float, Float)) {
-  zip_go(scores, ws, [])
-}
-
-fn zip_go(
-  scores: List(Float),
-  ws: List(Float),
-  acc: List(#(Float, Float)),
-) -> List(#(Float, Float)) {
-  case scores {
-    [] -> list.reverse(acc)
-    [s, ..srest] ->
-      case ws {
-        [] -> list.reverse(acc)
-        [w, ..wrest] -> zip_go(srest, wrest, [#(s, w), ..acc])
-      }
   }
 }

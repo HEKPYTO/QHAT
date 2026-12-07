@@ -4,7 +4,7 @@ version = "1.0.0"
 # Fill out these fields if you intend to generate HTML documentation or publish
 # your project to the Hex package manager.
 description = "Conformal calibration gate for LLM decisions: prediction sets and abstention with coverage guarantees under domain shift."
-licences = ["MIT"]
+licences = ["AGPL-3.0-only"]
 # repository = { type = "github", user = "", repo = "" }
 # links = [{ title = "Website", href = "" }]
 #

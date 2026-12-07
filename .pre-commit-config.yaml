@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: gleam-format
+        name: gleam format
+        entry: gleam format
+        language: system
+        files: ^(src|test)/.*\.gleam$
+        pass_filenames: false

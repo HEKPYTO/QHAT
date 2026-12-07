@@ -1,0 +1,10 @@
+name = "qhat_eval"
+version = "0.1.0"
+description = "Throwaway Phase 0 shift spike scaffolding for qhat. Not the library."
+licences = ["MIT"]
+
+[dependencies]
+gleam_stdlib = ">= 1.0.0 and < 2.0.0"
+
+[dev_dependencies]
+gleeunit = ">= 1.0.0 and < 2.0.0"

@@ -1,0 +1,16 @@
+*.beam
+*.ez
+/build
+erl_crash.dump
+docs/
+*.md
+!README.md
+!**/README.md
+!LICENSE
+/AGENTS.md
+/.trail/
+/opencode.json
+*.pkl
+*.jsonl
+/eval/data/
+/eval/build/

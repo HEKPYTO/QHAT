@@ -1,4 +1,5 @@
 import gleam/list
+import qhat/score
 
 pub type Weights {
   UniformWeights(count: Int)
@@ -54,10 +55,10 @@ fn check_all(vals: List(Float)) -> Result(Nil, WeightError) {
   case vals {
     [] -> Ok(Nil)
     [w, ..rest] ->
-      case is_nan(w) {
+      case score.is_nan(w) {
         True -> Error(NanWeight)
         False ->
-          case is_infinite(w) {
+          case score.is_infinite(w) {
             True -> Error(InfiniteWeight)
             False ->
               case w <. 0.0 {
@@ -66,20 +67,6 @@ fn check_all(vals: List(Float)) -> Result(Nil, WeightError) {
               }
           }
       }
-  }
-}
-
-fn is_nan(w: Float) -> Bool {
-  case w <. 0.0 || w >. 0.0 || w == 0.0 {
-    True -> False
-    False -> True
-  }
-}
-
-fn is_infinite(w: Float) -> Bool {
-  case is_nan(w) || w == 0.0 {
-    True -> False
-    False -> is_nan(w /. w)
   }
 }
 

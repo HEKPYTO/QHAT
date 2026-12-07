@@ -1,5 +1,6 @@
 import gleam/list
 import qhat/quantile
+import qhat/score
 import qhat/weights
 
 pub type Refusal {
@@ -70,7 +71,7 @@ pub fn fit_with_config(
       case weights.validate(ws, list.length(scores)) {
         Error(e) -> Error(BadWeights(e))
         Ok(vals) ->
-          case valid_scores(scores) {
+          case score.valid_unit_interval(scores) {
             False -> Error(BadScores)
             True -> fit_checked(config, scores, vals)
           }
@@ -79,45 +80,13 @@ pub fn fit_with_config(
 }
 
 fn valid_config(config: Config) -> Bool {
-  is_finite(config.alpha)
+  score.is_finite(config.alpha)
   && config.alpha >. 0.0
   && config.alpha <. 1.0
-  && is_finite(config.n_eff_min)
+  && score.is_finite(config.n_eff_min)
   && config.n_eff_min >=. 0.0
   && config.n_min >= 0
   && config.n_labels >= 0
-}
-
-fn valid_scores(scores: List(Float)) -> Bool {
-  case scores {
-    [] -> True
-    [s, ..rest] ->
-      case is_finite(s) && s >=. 0.0 && s <=. 1.0 {
-        True -> valid_scores(rest)
-        False -> False
-      }
-  }
-}
-
-fn is_finite(x: Float) -> Bool {
-  case is_nan(x) || is_infinite(x) {
-    True -> False
-    False -> True
-  }
-}
-
-fn is_infinite(x: Float) -> Bool {
-  case is_nan(x) || x == 0.0 {
-    True -> False
-    False -> is_nan(x /. x)
-  }
-}
-
-fn is_nan(x: Float) -> Bool {
-  case x <. 0.0 || x >. 0.0 || x == 0.0 {
-    True -> False
-    False -> True
-  }
 }
 
 fn fit_checked(
@@ -139,7 +108,7 @@ fn fit_checked(
             False ->
               case
                 quantile.weighted_quantile(
-                  zip_scores(scores, vals),
+                  list.zip(scores, with: vals),
                   config.alpha,
                 )
               {
@@ -161,24 +130,5 @@ fn fit_checked(
         }
       }
     }
-  }
-}
-
-fn zip_scores(scores: List(Float), vals: List(Float)) -> List(#(Float, Float)) {
-  zip_go(scores, vals, [])
-}
-
-fn zip_go(
-  scores: List(Float),
-  vals: List(Float),
-  acc: List(#(Float, Float)),
-) -> List(#(Float, Float)) {
-  case scores {
-    [] -> list.reverse(acc)
-    [s, ..srest] ->
-      case vals {
-        [] -> list.reverse(acc)
-        [v, ..vrest] -> zip_go(srest, vrest, [#(s, v), ..acc])
-      }
   }
 }

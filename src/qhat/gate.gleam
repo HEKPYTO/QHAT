@@ -39,7 +39,7 @@ fn check(
   case valid_calibration(cal) {
     False -> Error(calibration.BadCalibration)
     True ->
-      case valid_probs(probs) {
+      case score.valid_unit_interval(probs) {
         False -> Error(calibration.BadProbs)
         True ->
           case cal.n_labels > 0 && list.length(probs) != cal.n_labels {
@@ -59,48 +59,16 @@ fn check(
 }
 
 fn valid_calibration(cal: calibration.Calibration) -> Bool {
-  is_finite(cal.alpha)
+  score.is_finite(cal.alpha)
   && cal.alpha >. 0.0
   && cal.alpha <. 1.0
-  && is_finite(cal.threshold)
+  && score.is_finite(cal.threshold)
   && cal.threshold >=. 0.0
   && cal.threshold <=. 1.0
-  && is_finite(cal.mass)
+  && score.is_finite(cal.mass)
   && cal.mass >=. 0.0
   && cal.mass <=. 1.0
   && cal.n_labels >= 0
-}
-
-fn valid_probs(probs: List(Float)) -> Bool {
-  case probs {
-    [] -> True
-    [p, ..rest] ->
-      case is_finite(p) && p >=. 0.0 && p <=. 1.0 {
-        True -> valid_probs(rest)
-        False -> False
-      }
-  }
-}
-
-fn is_finite(x: Float) -> Bool {
-  case is_nan(x) || is_infinite(x) {
-    True -> False
-    False -> True
-  }
-}
-
-fn is_infinite(x: Float) -> Bool {
-  case is_nan(x) || x == 0.0 {
-    True -> False
-    False -> is_nan(x /. x)
-  }
-}
-
-fn is_nan(x: Float) -> Bool {
-  case x <. 0.0 || x >. 0.0 || x == 0.0 {
-    True -> False
-    False -> True
-  }
 }
 
 fn collect(
